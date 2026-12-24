@@ -110,3 +110,12 @@
 - App 名稱加註「KENWOOD模擬」（三語）；package 不變，可直接覆蓋更新。
 - 修正標題與系統狀態列重疊（edge-to-edge ＋ safeDrawingPadding，系統列圖示固定深色）。
 - `:app:assembleRelease` 通過、簽章相符。畫面、勾選、切換與耳機功能都還沒實機驗證。
+
+## 2026-12-24 首份實機回報（0.2.2，Samsung SM-F968B，Android 17）：連不上；先前「杰理晶片」判斷很可能錯誤
+- 結果：BLE 兩次都在 10 秒整逾時（status 3→0），SPP 一次 7 秒後失敗（3→2）。從未進到認證階段，所以**與裝置認證無關**，關掉認證沒有幫助。App 本身可啟動、勾選、寄出回報（這些已實機驗證）。
+- **更正**：先前只看到 `libjl_*.so` 就認定 GLASS Core Pro 是杰理，沒有查證。原廠 App 同時含杰理與達發（Airoha）兩套：
+  - `com.airoha.sdk.api` 有 139 處參照，遠多於杰理；`libnative-anc-1568.so`／`anc-158x.so` 對應達發 AB1568／AB158x，`libapp.so` 內有 `AB1568_V3`、`AB158x`。
+  - 含達發的 SPP UUID `00000000-0000-0000-0099-aabbccddeeff` 與 BLE UUID（`5052494d-2dab-0341-6972-6f6861424c45`，尾段 ASCII 為 airohaBLE）。
+  - 型號設定檔裡明寫杰理的只有測試型號 `HA-JLAPP`、`AC897N_1`；GLASS Core（KH-CRZ90T）與 KH-CRZ100T 是另外的正式型號，支援 LDAC。
+- 結論：GLASS Core Pro **很可能是達發**，尚未由實機證實。證實方法：讀手機上該耳機的服務 UUID（`BluetoothDevice.getUuids()`／`fetchUuidsWithSdp()`），不需要先連上。
+- 影響：若是達發，杰理 SDK 對這支耳機完全無效，降噪／通透／EQ 要另做達發協定。不可搬用原廠 App 內的達發程式庫。
