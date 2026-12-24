@@ -91,3 +91,9 @@
 - `:app:assembleRelease` 通過，`KenwoodTW-v0.2.0-release.apk` 約 15.9 MB，固定簽章相符。
 - **未驗證**：能否連上 GLASS Core Pro、認證是否通過、降噪／通透是否真的切換、EQ 增益範圍（暫用 -8～+8）與頻段。全部要實機測。
 - 測試方式：裝 0.2.0 → 授權藍牙 → 「已配對裝置」選耳機 → 先試 BLE、不行試 SPP → 仍不行到設定關「裝置認證」重開再試 → 把「診斷紀錄」複製回報。
+
+## 2026-12-24 發布 0.2.0 測試版（使用者要求，耳機在朋友那邊）
+- GitHub Release `v0.2.0`，標為 **pre-release**：https://github.com/dx9901mk5/kenwood-tw-headphones/releases/tag/v0.2.0 ；APK 直接下載連結回 HTTP 200。
+- 因為是 pre-release，App 內的自動更新（查 `releases/latest`）**不會**把它當成最新版；等實機驗證過再發正式 Release。
+- 仍未在 GLASS Core Pro 上驗證。等朋友回報診斷紀錄。
+- 未通知推文代理（測試版、只給朋友試，使用者沒要求對外推廣）。
