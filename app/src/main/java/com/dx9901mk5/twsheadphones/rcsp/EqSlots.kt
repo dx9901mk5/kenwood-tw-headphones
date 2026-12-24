@@ -4,12 +4,12 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 一組使用者自訂 EQ：名稱可改，gains 為各頻段增益；空 gains 表示尚未儲存。 */
+/** 一組使用者自訂 EQ：名稱可改，gains 為 [Peq.FREQS] 各頻段的增益（dB）；空 gains 表示尚未儲存。 */
 data class EqSlot(val name: String, val gains: List<Int>)
 
 /**
  * 五組自訂 EQ 存在手機端（SharedPreferences）。
- * 套用時透過 SDK 的「自訂」模式寫入耳機，所以耳機端只需支援一組自訂 EQ。
+ * 耳機不保存自訂 EQ，由 App 套用時送出，重新連線後再送一次。
  */
 object EqSlots {
     const val COUNT = 5

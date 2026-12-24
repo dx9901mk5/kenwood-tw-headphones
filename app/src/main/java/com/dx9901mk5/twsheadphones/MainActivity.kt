@@ -37,6 +37,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -56,14 +58,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.dx9901mk5.twsheadphones.rcsp.DeviceProbe
+import com.dx9901mk5.twsheadphones.rcsp.EqSlot
+import com.dx9901mk5.twsheadphones.rcsp.EqSlots
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneManager
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneState
 import com.dx9901mk5.twsheadphones.rcsp.LinkState
 import com.dx9901mk5.twsheadphones.rcsp.NoiseMode
+import com.dx9901mk5.twsheadphones.rcsp.Peq
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevice
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevices
 import com.dx9901mk5.twsheadphones.report.LogReporter
@@ -71,6 +77,7 @@ import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
 import com.dx9901mk5.twsheadphones.update.UpdateInfo
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -145,6 +152,8 @@ private fun MainScreen() {
             NoiseModeCard(hp)
             Spacer(Modifier.height(16.dp))
             SoundModeCard(hp)
+            Spacer(Modifier.height(16.dp))
+            CustomEqCard(hp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -313,7 +322,7 @@ private fun SoundModeCard(hp: HeadphoneState) {
                 val pad = PaddingValues(0.dp)
                 (1..5).forEach { i ->
                     val onClick: () -> Unit = { HeadphoneManager.setEqPreset(i) }
-                    if (hp.eqPreset == i) {
+                    if (hp.customEq == null && hp.eqPreset == i) {
                         Button(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
                     } else {
                         OutlinedButton(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
@@ -322,6 +331,97 @@ private fun SoundModeCard(hp: HeadphoneState) {
             }
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.sound_mode_note), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun CustomEqCard(hp: HeadphoneState) {
+    val context = LocalContext.current
+    val nameFmt = stringResource(R.string.eq_slot_name)
+    var slots by remember { mutableStateOf(EqSlots.load(context) { String.format(nameFmt, it) }) }
+    var editing by remember { mutableStateOf<Int?>(null) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.custom_eq), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(if (hp.hasTuning) R.string.custom_eq_note else R.string.custom_eq_no_tuning),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(8.dp))
+            slots.forEachIndexed { i, slot ->
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(slot.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(onClick = { editing = if (editing == i) null else i }) {
+                        Text(stringResource(if (editing == i) R.string.cancel else R.string.eq_edit))
+                    }
+                    if (hp.customEq == i) {
+                        Button(onClick = { HeadphoneManager.applyCustomEq(i, slot.gains) }) {
+                            Text(stringResource(R.string.eq_in_use))
+                        }
+                    } else {
+                        OutlinedButton(onClick = { HeadphoneManager.applyCustomEq(i, slot.gains) }) {
+                            Text(stringResource(R.string.eq_apply))
+                        }
+                    }
+                }
+                if (editing == i) {
+                    EqEditor(slot) { saved ->
+                        val named = if (saved.name.isBlank()) saved.copy(name = String.format(nameFmt, i + 1)) else saved
+                        slots = slots.toMutableList().also { it[i] = named }
+                        EqSlots.save(context, slots)
+                        editing = null
+                        HeadphoneManager.applyCustomEq(i, named.gains)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EqEditor(slot: EqSlot, onSave: (EqSlot) -> Unit) {
+    var name by remember { mutableStateOf(slot.name) }
+    var gains by remember { mutableStateOf(List(Peq.FREQS.size) { slot.gains.getOrElse(it) { 0 } }) }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(20) },
+            label = { Text(stringResource(R.string.eq_name)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Peq.FREQS.forEachIndexed { i, f ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (f >= 1000) "${f / 1000}k" else "$f",
+                    modifier = Modifier.width(40.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Slider(
+                    value = gains[i].toFloat(),
+                    onValueChange = { v -> gains = gains.toMutableList().also { it[i] = v.roundToInt() } },
+                    valueRange = -Peq.MAX_GAIN.toFloat()..Peq.MAX_GAIN.toFloat(),
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    (if (gains[i] > 0) "+" else "") + gains[i],
+                    modifier = Modifier.width(36.dp),
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { gains = gains.map { 0 } }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eq_reset))
+            }
+            Button(onClick = { onSave(EqSlot(name.trim(), gains)) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.eq_save))
+            }
         }
     }
 }

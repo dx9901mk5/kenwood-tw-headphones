@@ -39,7 +39,7 @@
     <string name="clear_log">清除</string>
     <string name="copied">已复制</string>
     <string name="report_by_mail">检测耳机并用 Gmail 反馈</string>
-    <string name="report_intro">请填写（有／没有）：\n1. 「降噪」和「通透」听起来对不对：\n2. 两耳是不是都有变：\n3. 长按左耳切换音效，依次听到什么：\n4. 其他问题：</string>
+    <string name="report_intro">请填写（有／没有）：\n1. 「降噪」和「通透」听起来对不对：\n2. 自定义 EQ 把 62、125 调到 +8 后应用，低音有没有变强：\n3. 两耳是不是都有变：\n4. 长按左耳切换音效，依次听到什么：\n5. 其他问题：</string>
     <string name="no_mail_app">找不到邮件 App，已改为复制记录</string>
     <string name="none_selected">尚未选择耳机，请展开下方列表勾选</string>
     <string name="expand_list">选择耳机（展开蓝牙列表）</string>
@@ -53,5 +53,15 @@
     <string name="raw_code">耳机上报的模式代码：%1$s</string>
     <string name="transparent_ready">已记住这副耳机的通透模式</string>
     <string name="sound_mode">内置音效</string>
-    <string name="sound_mode_note">耳机内置 5 种音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，编号对应哪一种仍在确认。自定义均衡器尚未支持。</string>
+    <string name="sound_mode_note">耳机内置 5 种音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，编号对应哪一种仍在确认。</string>
+    <string name="custom_eq">自定义 EQ</string>
+    <string name="custom_eq_note">五组可改名。调整会叠加在原厂第一组音色上，只在连接期间生效，不会改写耳机；点内置音效即还原。</string>
+    <string name="custom_eq_no_tuning">尚未读到耳机的原厂音色。现在应用自定义 EQ 会取代原厂调音，声音可能偏闷；点内置音效即还原。</string>
+    <string name="eq_slot_name">自定义 %1$d</string>
+    <string name="eq_edit">编辑</string>
+    <string name="eq_apply">应用</string>
+    <string name="eq_in_use">使用中</string>
+    <string name="eq_name">名称</string>
+    <string name="eq_reset">全部归零</string>
+    <string name="eq_save">保存并应用</string>
 </resources>

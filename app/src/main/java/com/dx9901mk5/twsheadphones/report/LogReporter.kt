@@ -56,7 +56,7 @@ object LogReporter {
             appendLine("Battery: ${state.battery}")
             appendLine("Noise: filter=${state.filter} type=${state.noiseType} " +
                 "transparent=${state.transparentFilter}/${state.transparentType}")
-            appendLine("EQ preset: ${state.eqPreset}")
+            appendLine("EQ preset: ${state.eqPreset} custom=${state.customEq} tuning=${state.hasTuning}")
             appendLine("Last error: ${state.lastError ?: "-"}")
             appendLine()
             appendLine("---- log ----")

@@ -39,7 +39,7 @@
     <string name="clear_log">Clear</string>
     <string name="copied">Copied</string>
     <string name="report_by_mail">Detect headphones and report via Gmail</string>
-    <string name="report_intro">Please fill in (yes/no):\n1. Do Noise cancelling and Transparency sound right:\n2. Did both buds change:\n3. Long-press the left bud to change the sound mode; what do you hear, in order:\n4. Other problems:</string>
+    <string name="report_intro">Please fill in (yes/no):\n1. Do Noise cancelling and Transparency sound right:\n2. Set 62 and 125 to +8 in a custom EQ and apply. Is the bass stronger:\n3. Did both buds change:\n4. Long-press the left bud to change the sound mode; what do you hear, in order:\n5. Other problems:</string>
     <string name="no_mail_app">No mail app found. The log was copied instead.</string>
     <string name="none_selected">No headphones selected. Open the list below and tick yours.</string>
     <string name="expand_list">Choose headphones</string>
@@ -53,5 +53,15 @@
     <string name="raw_code">Mode code reported by headphones: %1$s</string>
     <string name="transparent_ready">Transparency mode of these headphones is remembered</string>
     <string name="sound_mode">Built-in sound modes</string>
-    <string name="sound_mode_note">The headphones have 5 built-in sounds: FLAT, BASS, CLEAR, DYNAMIC, VOCAL. Which number is which is still being confirmed. Custom EQ is not available yet.</string>
+    <string name="sound_mode_note">The headphones have 5 built-in sounds: FLAT, BASS, CLEAR, DYNAMIC, VOCAL. Which number is which is still being confirmed.</string>
+    <string name="custom_eq">Custom EQ</string>
+    <string name="custom_eq_note">Five presets you can rename. Changes are added to the first built-in sound, last while connected, and never overwrite the headphones. Tap a built-in sound to undo.</string>
+    <string name="custom_eq_no_tuning">The factory sound has not been read yet. Applying a custom EQ now replaces the factory tuning and may sound dull. Tap a built-in sound to undo.</string>
+    <string name="eq_slot_name">Custom %1$d</string>
+    <string name="eq_edit">Edit</string>
+    <string name="eq_apply">Apply</string>
+    <string name="eq_in_use">In use</string>
+    <string name="eq_name">Name</string>
+    <string name="eq_reset">Reset all</string>
+    <string name="eq_save">Save and apply</string>
 </resources>

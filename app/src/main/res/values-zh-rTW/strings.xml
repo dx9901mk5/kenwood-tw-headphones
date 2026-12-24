@@ -39,7 +39,7 @@
     <string name="clear_log">清除</string>
     <string name="copied">已複製</string>
     <string name="report_by_mail">偵測耳機並用 Gmail 回報</string>
-    <string name="report_intro">請填寫（有／沒有）：\n1. 「降噪」和「通透」聽起來對不對：\n2. 兩耳是不是都有變：\n3. 長按左耳切換音效，依序聽到什麼：\n4. 其他問題：</string>
+    <string name="report_intro">請填寫（有／沒有）：\n1. 「降噪」和「通透」聽起來對不對：\n2. 自訂 EQ 把 62、125 調到 +8 後套用，低音有沒有變強：\n3. 兩耳是不是都有變：\n4. 長按左耳切換音效，依序聽到什麼：\n5. 其他問題：</string>
     <string name="no_mail_app">找不到郵件 App，已改為複製紀錄</string>
     <string name="none_selected">尚未選擇耳機，請展開下方清單勾選</string>
     <string name="expand_list">選擇耳機（展開藍牙清單）</string>
@@ -53,5 +53,15 @@
     <string name="raw_code">耳機回報的模式代碼：%1$s</string>
     <string name="transparent_ready">已記住這支耳機的通透模式</string>
     <string name="sound_mode">內建音效</string>
-    <string name="sound_mode_note">耳機內建 5 種音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，編號對應哪一種仍在確認。自訂等化器尚未支援。</string>
+    <string name="sound_mode_note">耳機內建 5 種音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，編號對應哪一種仍在確認。</string>
+    <string name="custom_eq">自訂 EQ</string>
+    <string name="custom_eq_note">五組可改名。調整會疊加在原廠第一組音色上，只在連線期間生效，不會改寫耳機；點內建音效即還原。</string>
+    <string name="custom_eq_no_tuning">尚未讀到耳機的原廠音色。現在套用自訂 EQ 會取代原廠調音，聲音可能偏悶；點內建音效即還原。</string>
+    <string name="eq_slot_name">自訂 %1$d</string>
+    <string name="eq_edit">編輯</string>
+    <string name="eq_apply">套用</string>
+    <string name="eq_in_use">使用中</string>
+    <string name="eq_name">名稱</string>
+    <string name="eq_reset">全部歸零</string>
+    <string name="eq_save">儲存並套用</string>
 </resources>

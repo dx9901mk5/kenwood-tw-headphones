@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -54,6 +58,10 @@ data class HeadphoneState(
     /** 與通透代碼一起學到的類型；-1 表示未知。 */
     val transparentType: Int = -1,
     val eqPreset: Int? = null,
+    /** 使用中的自訂 EQ 組別（0 起算）；null 表示使用內建音效。 */
+    val customEq: Int? = null,
+    /** 是否讀到原廠調音；false 時自訂 EQ 無法保留原廠音色。 */
+    val hasTuning: Boolean = false,
     val lastError: String? = null,
 ) {
     val mode: NoiseMode?
@@ -72,7 +80,7 @@ private fun isTransparent(filter: Int, type: Int) = filter > 4 || (filter > 0 &&
 
 /**
  * 透過經典藍牙 RFCOMM 以達發 RACE 協定控制耳機：電量、降噪／通透／關閉。
- * 不含韌體升級，也不送出任何寫入儲存區的指令。[log] 為診斷紀錄。
+ * 不含韌體升級，也不送出任何寫入儲存區的指令；自訂 EQ 只改耳機記憶體。[log] 為診斷紀錄。
  */
 @SuppressLint("MissingPermission")
 object HeadphoneManager {
@@ -87,6 +95,11 @@ object HeadphoneManager {
     private const val ID_CASE_BATTERY = 0x0040
     private const val ID_STATUS = 0x0901
     private const val ID_SELECT = 0x0900
+    private const val ID_NV_READ = 0x0A00
+    private const val ID_LIVE_EQ = 0x0E03
+    private const val NV_CHIP_NAME = 0x1002
+    private const val NV_SOUND_LIST = 0xE402
+    private const val EQ_SUFFIX = "#eq"
     private const val ID_AGENT_SIDE = 0x0CD4
     private const val ID_BATTERY = 0x0CD6
     private const val ID_RELAY_LIST = 0x0D00
@@ -124,6 +137,12 @@ object HeadphoneManager {
         /** 尚可嘗試的 type 位元組；耳機拒絕時換下一個。 */
         @Volatile var pendingTypes: List<Int> = emptyList()
         @Volatile var pendingFilter = 0
+        /** 等待中的讀取／等化器回覆；兩者的回覆都不帶編號，所以一次只送一個。 */
+        @Volatile var nvReply: CompletableDeferred<RaceFrame>? = null
+        @Volatile var eqReply: CompletableDeferred<RaceFrame>? = null
+        /** 原廠第一組音效的曲線，讀取完成（或失敗）後才有值。 */
+        val tuning = CompletableDeferred<Peq.Curve?>()
+        val eqLock = Mutex()
         var job: Job? = null
     }
 
@@ -211,6 +230,8 @@ object HeadphoneManager {
             _state.update { it.copy(link = LinkState.CONNECTED, lastError = null) }
             val poll = scope.launch {
                 readAll(s)
+                loadTuning(s)
+                restoreCustomEq(s)
                 // 使用者在耳機上觸控切換時，部分機型不會主動通知，所以定時讀取模式
                 while (isActive && session === s) {
                     // 等待使用者用觸控切到通透時讀快一點，才不會漏掉
@@ -277,7 +298,7 @@ object HeadphoneManager {
     }
 
     private fun send(s: Session, frame: RaceFrame, quiet: Boolean = false) {
-        if (!quiet) log("> $frame")
+        if (!quiet) log(if (frame.payload.size > 32) "> %04X (%d bytes)".format(frame.id, frame.payload.size) else "> $frame")
         try {
             val out = s.socket?.outputStream ?: return
             synchronized(s) {
@@ -343,11 +364,97 @@ object HeadphoneManager {
         val s = session ?: return
         if (_state.value.link != LinkState.CONNECTED) return
         scope.launch {
-            send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, index))
-            delay(400)
-            send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+            s.eqLock.withLock {
+                val now = _state.value
+                if (now.customEq != null && now.eqPreset == index) {
+                    // 重選同一個音效時耳機可能不會重新載入，先切到隔壁再切回來
+                    send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, if (index == 1) 2 else 1))
+                    delay(400)
+                }
+                clearCustomEq(s)
+                send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, index))
+                delay(400)
+                send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+            }
         }
     }
+
+    /** 套用自訂 EQ：即時生效、不寫入耳機儲存區。 */
+    fun applyCustomEq(slot: Int, gains: List<Int>) {
+        val s = session ?: return
+        if (_state.value.link != LinkState.CONNECTED) return
+        scope.launch { sendCustomEq(s, slot, gains) }
+    }
+
+    private suspend fun sendCustomEq(s: Session, slot: Int, gains: List<Int>) = s.eqLock.withLock {
+        val base = withTimeoutOrNull(15_000) { s.tuning.await() }
+        val reply = CompletableDeferred<RaceFrame>()
+        s.eqReply = reply
+        log("custom EQ ${slot + 1}: $gains base=${base != null}")
+        send(s, RaceFrame(RaceFrame.CMD, ID_LIVE_EQ, Peq.payload(gains, base)))
+        val status = withTimeoutOrNull(3_000) { reply.await() }?.u8(0)
+        s.eqReply = null
+        if (session !== s) return@withLock
+        if (status == 0) {
+            _state.update { it.copy(customEq = slot, lastError = null) }
+            prefs()?.edit()?.putInt(s.target.address + EQ_SUFFIX, slot)?.apply()
+        } else {
+            log("custom EQ failed: status=$status")
+            _state.update { it.copy(lastError = if (status == null) "eq no reply" else "eq status=%02X".format(status)) }
+        }
+    }
+
+    private fun clearCustomEq(s: Session) {
+        _state.update { it.copy(customEq = null) }
+        prefs()?.edit()?.remove(s.target.address + EQ_SUFFIX)?.apply()
+    }
+
+    /** 自訂 EQ 只存在耳機記憶體，重新連線後要再送一次。 */
+    private suspend fun restoreCustomEq(s: Session) {
+        val context = appContext ?: return
+        val slot = loadPref(s.target.address + EQ_SUFFIX, 0) ?: return
+        val gains = EqSlots.load(context) { "" }.getOrNull(slot)?.gains ?: return
+        sendCustomEq(s, slot, gains)
+    }
+
+    /** 讀取原廠內建音效的曲線（唯讀），以第一組作為自訂 EQ 的底（依官方順序推測為 FLAT，未確認）。 */
+    private suspend fun loadTuning(s: Session) {
+        var base: Peq.Curve? = null
+        try {
+            val chip = readNv(s, NV_CHIP_NAME) ?: return
+            log("chip: " + String(chip, Charsets.US_ASCII).filter { it in ' '..'~' })
+            val list = readNv(s, NV_SOUND_LIST) ?: return
+            log("sound list: " + hex(list))
+            Peq.parseGroups(list).forEachIndexed { i, key ->
+                val raw = readNv(s, key) ?: return
+                val curve = Peq.parse(raw)
+                log("sound ${i + 1} [%04X]: ".format(key) + (curve?.describe() ?: "? " + hex(raw)))
+                if (i == 0) base = curve
+            }
+        } finally {
+            s.tuning.complete(base)
+            if (session === s) _state.update { it.copy(hasTuning = base != null) }
+        }
+    }
+
+    private suspend fun readNv(s: Session, key: Int): ByteArray? {
+        if (session !== s) return null
+        val reply = CompletableDeferred<RaceFrame>()
+        s.nvReply = reply
+        send(s, RaceFrame.command(ID_NV_READ, key and 0xFF, key shr 8, 0xE8, 0x03))
+        val f = withTimeoutOrNull(2_000) { reply.await() }
+        s.nvReply = null
+        if (f == null || f.payload.size < 2) {
+            log("read %04X: no data".format(key))
+            return null
+        }
+        val len = f.u8(0) or (f.u8(1) shl 8)
+        return f.payload.copyOfRange(2, minOf(2 + len, f.payload.size))
+    }
+
+    private fun hex(d: ByteArray) = d.take(64).joinToString(" ") { "%02X".format(it) }
+
+    private fun prefs() = appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
     /** 噪音指令只影響收到的那一耳，所以也轉送給另一耳，最後讀回確認。 */
     private fun sendNoise(s: Session, vararg payload: Int) {
@@ -372,6 +479,8 @@ object HeadphoneManager {
         if (f.id == ID_VENDOR && f.payload.size > 8) {
             // 內容可能是其他裝置的名稱與藍牙位址，不可寫進紀錄或回報信
             log("< 00FF type=%02X (%d bytes hidden)".format(f.u8(0), f.payload.size))
+        } else if (f.id == ID_NV_READ) {
+            log("< 0A00 (${f.payload.size} bytes)")
         } else if (!isAncStatus || text != s.lastStatus) {
             log("< $text")
         }
@@ -403,9 +512,16 @@ object HeadphoneManager {
 
             // 在耳機上觸控切換時立刻讀回，不必等定時讀取
             ID_VENDOR -> if (f.u8(0) == VENDOR_VALUE) when (f.u8(1)) {
-                VENDOR_SOUND_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+                VENDOR_SOUND_MODE -> {
+                    clearCustomEq(s)
+                    send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+                }
                 VENDOR_NOISE_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0))
             }
+
+            ID_NV_READ -> if (f.type == RaceFrame.RSP) s.nvReply?.complete(f)
+
+            ID_LIVE_EQ -> if (f.type == RaceFrame.RSP) s.eqReply?.complete(f)
 
             ID_SELECT -> if (f.type == RaceFrame.RSP && f.u8(0) == MODULE_EQ) {
                 val st = f.u8(2)
@@ -455,7 +571,7 @@ object HeadphoneManager {
         val now = _state.value
         if (transparent && (now.transparentFilter != filter || now.transparentType != type)) {
             log("learned transparency filter=$filter type=$type")
-            appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.edit()
+            prefs()?.edit()
                 ?.putInt(s.target.address, filter)
                 ?.putInt(s.target.address + TYPE_SUFFIX, type)
                 ?.apply()
@@ -470,5 +586,5 @@ object HeadphoneManager {
     }
 
     private fun loadPref(key: String, min: Int): Int? =
-        appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.getInt(key, -1)?.takeIf { it >= min }
+        prefs()?.getInt(key, -1)?.takeIf { it >= min }
 }
