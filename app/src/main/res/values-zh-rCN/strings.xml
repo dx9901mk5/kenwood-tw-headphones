@@ -39,7 +39,7 @@
     <string name="clear_log">清除</string>
     <string name="copied">已复制</string>
     <string name="report_by_mail">检测耳机并用 Gmail 反馈</string>
-    <string name="report_intro">请填写（有／没有）：\n1. 按「降噪」有没有变安静：\n2. 两耳是不是都有变：\n3. 点右耳切到通透后，App 的「通透」能不能用：\n4. 音效 1～5 听起来像哪一种：\n5. 其他问题：</string>
+    <string name="report_intro">请填写（有／没有）：\n1. 「降噪」和「通透」听起来对不对：\n2. 两耳是不是都有变：\n3. 长按左耳切换音效，依次听到什么：\n4. 其他问题：</string>
     <string name="no_mail_app">找不到邮件 App，已改为复制记录</string>
     <string name="none_selected">尚未选择耳机，请展开下方列表勾选</string>
     <string name="expand_list">选择耳机（展开蓝牙列表）</string>

@@ -79,6 +79,11 @@ object HeadphoneManager {
 
     private val RACE_UUID: UUID = UUID.fromString("00000000-0000-0000-0099-aabbccddeeff")
 
+    /** KENWOOD 自訂通知：<類型 功能編號 值…>；類型 03 為數值變更，類型 11 為曾配對裝置清單（含名稱與位址）。 */
+    private const val ID_VENDOR = 0x00FF
+    private const val VENDOR_VALUE = 0x03
+    private const val VENDOR_SOUND_MODE = 19
+    private const val VENDOR_NOISE_MODE = 34
     private const val ID_CASE_BATTERY = 0x0040
     private const val ID_STATUS = 0x0901
     private const val ID_SELECT = 0x0900
@@ -95,6 +100,11 @@ object HeadphoneManager {
     /** GLASS Core Pro 原廠的降噪為代碼 1、類型 5（全自適應）；其他類型會降低效果，只在被拒絕時備用。 */
     private const val ANC_FILTER = 1
     private val ANC_TYPES = listOf(0x05, 0x01)
+
+    /** 已在實機確認過通透代碼與類型的機型；其他機型仍要先從耳機學到。 */
+    private const val KNOWN_MODEL = "KENWOOD GLASS Core Pro"
+    private const val KNOWN_TRANSPARENT_FILTER = 5
+    private const val KNOWN_TRANSPARENT_TYPE = 6
 
     private val _state = MutableStateFlow(HeadphoneState())
     val state: StateFlow<HeadphoneState> = _state
@@ -156,14 +166,20 @@ object HeadphoneManager {
         closeSession()
         val s = Session(target)
         session = s
+        val learned = loadPref(target.address, 1)
+        val known = target.name.trim().equals(KNOWN_MODEL, ignoreCase = true)
         _state.update {
             HeadphoneState(
                 link = LinkState.CONNECTING,
                 deviceName = target.name,
                 deviceAddress = target.address,
                 found = it.found,
-                transparentFilter = loadPref(target.address, 1),
-                transparentType = loadPref(target.address + TYPE_SUFFIX, 0) ?: -1,
+                transparentFilter = learned ?: KNOWN_TRANSPARENT_FILTER.takeIf { known },
+                transparentType = when {
+                    learned != null -> loadPref(target.address + TYPE_SUFFIX, 0) ?: -1
+                    known -> KNOWN_TRANSPARENT_TYPE
+                    else -> -1
+                },
             )
         }
         log("connect ${target.name} [${target.address}]")
@@ -353,7 +369,12 @@ object HeadphoneManager {
         // 定時讀取的相同回覆不重複寫進紀錄
         val text = f.toString()
         val isAncStatus = f.id == ID_STATUS && f.u8(0) == MODULE_ANC
-        if (!isAncStatus || text != s.lastStatus) log("< $text")
+        if (f.id == ID_VENDOR && f.payload.size > 8) {
+            // 內容可能是其他裝置的名稱與藍牙位址，不可寫進紀錄或回報信
+            log("< 00FF type=%02X (%d bytes hidden)".format(f.u8(0), f.payload.size))
+        } else if (!isAncStatus || text != s.lastStatus) {
+            log("< $text")
+        }
         if (isAncStatus) s.lastStatus = text
         if (session !== s) return
 
@@ -378,6 +399,12 @@ object HeadphoneManager {
                     MODULE_ANC -> onFilter(s, f.u8(3), f.u8(6))
                     MODULE_EQ -> _state.update { it.copy(eqPreset = f.u8(3)) }
                 }
+            }
+
+            // 在耳機上觸控切換時立刻讀回，不必等定時讀取
+            ID_VENDOR -> if (f.u8(0) == VENDOR_VALUE) when (f.u8(1)) {
+                VENDOR_SOUND_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+                VENDOR_NOISE_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0))
             }
 
             ID_SELECT -> if (f.type == RaceFrame.RSP && f.u8(0) == MODULE_EQ) {

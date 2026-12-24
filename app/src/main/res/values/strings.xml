@@ -39,7 +39,7 @@
     <string name="clear_log">Clear</string>
     <string name="copied">Copied</string>
     <string name="report_by_mail">Detect headphones and report via Gmail</string>
-    <string name="report_intro">Please fill in (yes/no):\n1. Did Noise cancelling get quieter:\n2. Did both buds change:\n3. After switching to transparency on the right bud, does Transparency work in the app:\n4. What do sounds 1 to 5 sound like:\n5. Other problems:</string>
+    <string name="report_intro">Please fill in (yes/no):\n1. Do Noise cancelling and Transparency sound right:\n2. Did both buds change:\n3. Long-press the left bud to change the sound mode; what do you hear, in order:\n4. Other problems:</string>
     <string name="no_mail_app">No mail app found. The log was copied instead.</string>
     <string name="none_selected">No headphones selected. Open the list below and tick yours.</string>
     <string name="expand_list">Choose headphones</string>
