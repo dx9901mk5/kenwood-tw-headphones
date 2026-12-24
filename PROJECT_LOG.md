@@ -66,3 +66,10 @@
 - 產出 `app/build/outputs/apk/release/KenwoodTW-v0.1.0-release.apk`（約 13.4 MB），固定簽章 SHA-256 `F8:77…05:90` 驗證相符，targetSdk 37。
 - 骨架與自動更新機制可編譯。尚未實機測試（啟動、更新流程、安裝權限）。
 - 下一步：要發 v0.1.0 測試 Release（讓朋友試安裝與自動更新）由使用者決定；功能面等耳機型號與協定側錄。
+
+## 2026-12-24 耳機型號確認：KENWOOD GLASS Core Pro
+- 使用者提供實機配對名稱「KENWOOD GLASS Core Pro」（三星手機藍牙清單）。這是耳機型號，不是 App 名稱。
+- 對照原廠 App 分析：杰理 JieLi 晶片、有 ANC（`libnative-anc*.so`）、PEQ 參數式 EQ（`libnative-peq.so`）。推測走杰理 RCSP（Rich Content Service Protocol）over BLE/SPP。
+- **功能對應的現實**：光有型號無法「對好功能」。ANC/通透/EQ 的實際指令要嘛(1)側錄原廠 App 與耳機的藍牙封包，要嘛(2)實作杰理 RCSP 並對這支耳機實測調整。兩條路都要**實機**參與。
+- 原廠 App 是 sideload＋pairip 授權檢查，可能根本開不起來→（1）側錄路徑可能被卡；需確認官方 App 是否能實際連線操作。
+- 下一步：向 B-藍牙code app 詢問 RCSP/編碼；與使用者確認走哪條協定取得路線。功能未驗證前不上傳 Release。
