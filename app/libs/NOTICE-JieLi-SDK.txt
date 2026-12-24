@@ -1,0 +1,6 @@
+This app uses the JieLi Bluetooth RCSP SDK (Android-JL_Bluetooth)
+https://github.com/Jieli-Tech/Android-JL_Bluetooth
+Copyright 2024 珠海市杰理科技股份有限公司 (Zhuhai Jieli Technology Co., Ltd.)
+Licensed under the Apache License, Version 2.0. See JieLi-SDK-Apache-2.0-LICENSE.txt.
+The .aar files in this folder are unmodified binaries from that repository.
+This project is not affiliated with or endorsed by JieLi or JVCKENWOOD.

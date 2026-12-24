@@ -81,3 +81,13 @@
 - 編碼（LDAC）另走 DXCodecMaster 的 A2DP/Shizuku 方案，與 RCSP 獨立。
 - **唯一主要風險**：KENWOOD 若改過 RCSP 認證金鑰，SDK 可能連不上/讀不到 → 需實機才驗證得出；若真被鎖再改走封包側錄。
 - 下一步：把 SDK aar 整合進 App、實作 掃描/連線 + 降噪通透切換 + EQ + 電量，建置出測試 APK，再用你的耳機實測。功能驗證過才上傳 Release。
+
+## 2026-12-24 接入杰理 RCSP SDK，0.2.0 測試版可編譯（尚未實機驗證）
+- `app/libs/`：官方 aar（rcsp 4.2.0、jldecryption、jl_eq、jl-component-lib）＋ Apache-2.0 授權與 NOTICE。沒有放 OTA 的 aar。
+- `rcsp/HeadphoneManager.kt`：初始化、BLE 掃描／已配對清單、BLE 或 SPP 連線、電量、噪聲模式（關閉／降噪／通透）、EQ 讀寫、診斷紀錄。簽名都用 `javap` 對過官方 aar。
+- `rcsp/EqSlots.kt`：五組自訂 EQ 存手機端、可改名，套用時走耳機的「自訂」模式。
+- 畫面：耳機卡、噪音控制、等化器、設定（自動更新、裝置認證開關）、診斷紀錄（可複製）。三語字串齊。
+- 建置輸出改到 `D:\PCAssistantData\android-build\kenwood-tw\`（在雲端硬碟內建置會被同步程式鎖檔，`mergeReleaseNativeLibs` AccessDenied）。SDK 資源需要 AppCompat，已加相依。
+- `:app:assembleRelease` 通過，`KenwoodTW-v0.2.0-release.apk` 約 15.9 MB，固定簽章相符。
+- **未驗證**：能否連上 GLASS Core Pro、認證是否通過、降噪／通透是否真的切換、EQ 增益範圍（暫用 -8～+8）與頻段。全部要實機測。
+- 測試方式：裝 0.2.0 → 授權藍牙 → 「已配對裝置」選耳機 → 先試 BLE、不行試 SPP → 仍不行到設定關「裝置認證」重開再試 → 把「診斷紀錄」複製回報。
