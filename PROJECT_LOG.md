@@ -73,3 +73,11 @@
 - **功能對應的現實**：光有型號無法「對好功能」。ANC/通透/EQ 的實際指令要嘛(1)側錄原廠 App 與耳機的藍牙封包，要嘛(2)實作杰理 RCSP 並對這支耳機實測調整。兩條路都要**實機**參與。
 - 原廠 App 是 sideload＋pairip 授權檢查，可能根本開不起來→（1）側錄路徑可能被卡；需確認官方 App 是否能實際連線操作。
 - 下一步：向 B-藍牙code app 詢問 RCSP/編碼；與使用者確認走哪條協定取得路線。功能未驗證前不上傳 Release。
+
+## 2026-12-24 協定路線確定：用杰理官方 RCSP SDK（可行性高）
+- 找到杰理官方開源 SDK `Jieli-Tech/Android-JL_Bluetooth`，**Apache-2.0**（可用、可散佈，附授權與出處、不用其商標）。
+- **明確支援降噪/通透模式**：`RCSPController.setCurrentVoiceMode / getCurrentVoiceMode / getAllVoiceModes`（VoiceMode＝正常/降噪/通透）。另有場景降噪、風噪、人聲增強、自適應 ANC。還有 EQ、認證、電量（DeviceInfo）。
+- 整合方式：手動放 aar（rcsp + jldecryption + eq）＋ gson；不放 OTA aar。細節與 API 寫在 `docs/notes/2026-12-24_杰理RCSP_SDK整合參考.md`。
+- 編碼（LDAC）另走 DXCodecMaster 的 A2DP/Shizuku 方案，與 RCSP 獨立。
+- **唯一主要風險**：KENWOOD 若改過 RCSP 認證金鑰，SDK 可能連不上/讀不到 → 需實機才驗證得出；若真被鎖再改走封包側錄。
+- 下一步：把 SDK aar 整合進 App、實作 掃描/連線 + 降噪通透切換 + EQ + 電量，建置出測試 APK，再用你的耳機實測。功能驗證過才上傳 Release。
