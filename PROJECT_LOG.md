@@ -97,3 +97,4 @@
 - 因為是 pre-release，App 內的自動更新（查 `releases/latest`）**不會**把它當成最新版；等實機驗證過再發正式 Release。
 - 仍未在 GLASS Core Pro 上驗證。等朋友回報診斷紀錄。
 - 未通知推文代理（測試版、只給朋友試，使用者沒要求對外推廣）。
+- 2026-12-24 使用者要求改為正式版以便自動更新：`v0.2.0` 已取消 pre-release 並設為 latest，`releases/latest` 回傳 v0.2.0 與 APK。之後每次修正：調高 `versionCode`／`versionName` → 建置 → 用同一把金鑰簽章 → 建新的正式 Release 並附 APK，已安裝的 App 就會自動偵測更新。
