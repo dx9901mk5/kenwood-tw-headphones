@@ -51,3 +51,12 @@
 
 - GitHub 私有儲存庫已建立並推送 main：https://github.com/dx9901mk5/kenwood-tw-headphones （先設私有，之後要公開再改）。
 - 已向「B-藍牙code app」對話（`local_22a70873-f39b-46d7-b713-f228e33ea93f`，資料夾 `DX_Bluetooth_Wifi code`）索取編碼（codec）偵測做法與可重用程式；本 App 只做「顯示目前編碼＋切換」，偵測沿用該專案。回覆到後補記到此。
+
+## 2026-12-24 骨架、公開、固定簽章、自動更新
+
+- **GitHub 已改公開**：https://github.com/dx9901mk5/kenwood-tw-headphones （可分享給朋友）。
+- **固定簽章**：`app/release.keystore`（RSA 4096，效期 ~27 年），SHA-256 `F8:77:CA:62:07:3B:B6:DC:37:88:AD:F6:E4:66:9C:E3:AE:2D:0A:EF:71:BA:E3:8B:EE:66:1E:4B:52:2F:05:90`。密碼在 `keystore.properties`（本機，git 已排除）；備份在 `私鑰備份/`（整個資料夾已排除，不上 GitHub）。**切勿遺失此金鑰，否則無法對既有安裝做覆蓋更新**。
+- **App 骨架**（提交 f88a5db）：Kotlin+Compose，package `com.dx9901mk5.twsheadphones`，versionName 0.1.0；工具鏈同 DX（AGP 9.5.3 / Gradle 9.9.4 / compileSdk 37.2，release 先關 R8）。三語：en 預設、zh-rTW、zh-rCN。
+- **自動檢查更新/下載安裝**：`update/UpdateChecker.kt`（查本專案 GitHub Releases latest、比對版號、下載 APK）＋ `update/ApkInstaller.kt`（PackageInstaller 喚起系統安裝）。設定頁可開關「自動檢查更新」（預設開，開啟時自動查一次）。更新來源＝GitHub Releases，所以日後每次發版要在這個 repo 建 Release 並附簽章 APK。
+- **待辦**：①已向 APP建制主管申請建置檔期，驗證 `:app:assembleRelease` 能編譯過（尚未編譯）。②藍牙 App 的編碼偵測回覆。③使用者提供耳機型號後做比對、再規劃協定側錄。
+- App 名稱目前用中性「耳機控制 / Headphone Control」當佔位；若要用原廠名當標題，商標風險你自行斟酌。
