@@ -64,4 +64,30 @@
     <string name="eq_name">名称</string>
     <string name="eq_reset">全部归零</string>
     <string name="eq_save">保存并应用</string>
+
+    <string name="tab_control">控制</string>
+    <string name="tab_settings">设置</string>
+    <string name="codec_section">蓝牙编码</string>
+    <string name="codec_not_connected">尚未检测到已连接的蓝牙音频耳机</string>
+    <string name="codec_current">当前：%1$s</string>
+    <string name="codec_unknown">无法读取（请先建立设备关联）</string>
+    <string name="codec_associate_btn">建立设备关联（免 Shizuku 切换）</string>
+    <string name="codec_associated">已与此耳机建立设备关联</string>
+    <string name="codec_associate_hint">首次切换编码前，请点上方按钮在系统弹窗按“允许”，即可直接切换 LDAC／AAC／SBC。</string>
+    <string name="codec_associate_ok">已完成设备关联，重新读取编码中…</string>
+    <string name="codec_associate_failed">设备关联失败：%1$s</string>
+    <string name="codec_switch_ok">已请求切换至 %1$s</string>
+    <string name="codec_switch_failed">切换失败（部分系统可能限制非系统 App 切换编码）：%1$s</string>
+    <string name="codec_ldac_quality">LDAC 音质模式</string>
+    <string name="ldac_990">音质优先 990</string>
+    <string name="ldac_660">平衡 660</string>
+    <string name="ldac_330">连接优先 330</string>
+    <string name="ldac_abr">自动 ABR</string>
+    <string name="settings_general">常规与更新</string>
+    <string name="settings_theme_title">外观主题</string>
+    <string name="settings_theme_desc">自动跟随系统深色／浅色模式</string>
+    <string name="settings_about">关于本 App</string>
+    <string name="settings_about_desc">独立互通实现（达发 RACE 协议）。不含 OTA 固件升级；自定义 EQ 仅在连接期间生效，不改写耳机存储区。</string>
+    <string name="show_log">展开实时记录</string>
+    <string name="hide_log">收起实时记录</string>
 </resources>

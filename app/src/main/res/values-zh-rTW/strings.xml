@@ -64,4 +64,30 @@
     <string name="eq_name">名稱</string>
     <string name="eq_reset">全部歸零</string>
     <string name="eq_save">儲存並套用</string>
+
+    <string name="tab_control">控制</string>
+    <string name="tab_settings">設定</string>
+    <string name="codec_section">藍牙編碼</string>
+    <string name="codec_not_connected">尚未偵測到已連線的藍牙音訊耳機</string>
+    <string name="codec_current">目前：%1$s</string>
+    <string name="codec_unknown">無法讀取（請先建立裝置關聯）</string>
+    <string name="codec_associate_btn">建立裝置關聯（免 Shizuku 切換）</string>
+    <string name="codec_associated">已與此耳機建立裝置關聯</string>
+    <string name="codec_associate_hint">首次切換編碼前，請點上方按鈕在系統視窗按「允許」，即可直接切換 LDAC／AAC／SBC。</string>
+    <string name="codec_associate_ok">已完成裝置關聯，重新讀取編碼中…</string>
+    <string name="codec_associate_failed">裝置關聯失敗：%1$s</string>
+    <string name="codec_switch_ok">已請求切換至 %1$s</string>
+    <string name="codec_switch_failed">切換失敗（部分系統可能限制非系統 App 切換編碼）：%1$s</string>
+    <string name="codec_ldac_quality">LDAC 音質模式</string>
+    <string name="ldac_990">音質優先 990</string>
+    <string name="ldac_660">平衡 660</string>
+    <string name="ldac_330">連線優先 330</string>
+    <string name="ldac_abr">自動 ABR</string>
+    <string name="settings_general">一般與更新</string>
+    <string name="settings_theme_title">外觀主題</string>
+    <string name="settings_theme_desc">自動跟隨系統深色／淺色模式</string>
+    <string name="settings_about">關於本 App</string>
+    <string name="settings_about_desc">獨立互通實作（達發 RACE 協定）。不含 OTA 韌體升級；自訂 EQ 僅在連線期間生效，不改寫耳機儲存區。</string>
+    <string name="show_log">展開即時紀錄</string>
+    <string name="hide_log">收合即時紀錄</string>
 </resources>

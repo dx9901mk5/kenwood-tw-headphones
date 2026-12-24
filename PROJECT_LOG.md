@@ -6,21 +6,21 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.1.0（versionCode 10）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發晶片，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.2.0（versionCode 11）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發晶片，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
 | 連線、左右耳電量、降噪／通透／關閉、內建音效 1～4 | 耳機已接受並讀回；**實際聽感沒有人回報過** |
 | 內建音效 5、編號與名稱（FLAT／BASS／CLEAR／DYNAMIC／VOCAL）的對應 | 未確認 |
 | 自訂 EQ（五組、10 段） | 只通過電腦端驗證，**未上機** |
-| 深色主題、App 內自動更新、Gmail 回報 | 回報可用；深色畫面與完整更新流程未實機確認 |
+| 藍牙編碼（LDAC／AAC／SBC）顯示與免 Shizuku 切換（CDM） | 1.2.0 新增，**未實機驗證** |
+| 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 回報可用；新設定頁、深色畫面與完整更新流程未實機確認 |
 | 充電盒電量 | 耳機沒有回應 |
 
 **下一步**
 1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，讀紀錄、修正、發下一版並給連結。
-2. 1.1.0 回報的判讀：`chip:`、`sound list:`、`sound N [E4xx]:` 有內容＝讀得到原廠音色；`< 5B 0E03 [00]`＝接受自訂 EQ；`custom EQ failed: status=01` 或 `no reply` 時，先試把內容第一個位元組改成 `01`。`00FF 03 13 x` 與緊接的 `0901 00 00 idx` 可對出音效名稱與編號。
-3. 編碼（LDAC）顯示與切換尚未做。建議用「裝置關聯」（CompanionDeviceManager），不要求 Shizuku，參考 `..\DX_Bluetooth_Wifi code\DXCodecMaster` 的 `CdmHelper.kt` 與 `docs\notes\2026-12-14_BluetoothCodecChanger_免Shizuku切換原理.md`；該做法仍待實機驗證。
-4. 其他：原廠風格的設定頁、風聲消除（代碼未知，不可猜）；`app/libs/` 的杰理 aar 已不使用，移除前先問使用者。
+2. 1.1.0 / 1.2.0 回報的判讀：`chip:`、`sound list:`、`sound N [E4xx]:` 有內容＝讀得到原廠音色；`< 5B 0E03 [00]`＝接受自訂 EQ；`custom EQ failed: status=01` 或 `no reply` 時，先試把內容第一個位元組改成 `01`。`00FF 03 13 x` 與緊接的 `0901 00 00 idx` 可對出音效名稱與編號；`codec read:` / `codec set:` / `cdm:` 可確認免 Shizuku 編碼切換結果。
+3. 風聲消除（代碼未知，不可猜）等其他細節待實機資料確認。
 
 **發版流程（使用者要求一律發正式版並給連結）**
 1. 調高 `app/build.gradle.kts` 的 versionCode／versionName。
@@ -197,3 +197,9 @@
 - versionCode 10。
 
 - 1.1.0 已發布：commit `de95089`，`:app:assembleRelease` 3 次皆通過（Sdk1），簽章 f877ca62…0590 相符。
+
+## 2026-12-24 1.2.0：藍牙編碼（LDAC）免 Shizuku 切換、雙分頁原廠風格設定頁、清理杰理殘留
+- 新增 `codec/CdmHelper.kt` 與 `codec/CodecController.kt`（沿用使用者既有 `DXCodecMaster` 的 CompanionDeviceManager 裝置關聯做法，不需 Shizuku）：支援讀取目前 A2DP 編碼／取樣率／位元深度、一鍵建立系統裝置關聯、切換可選編碼（LDAC／AAC／SBC 等）與 LDAC 四檔音質（990 / 660 / 330 / 自動 ABR）；讀取與切換過程同步寫入診斷紀錄。`AndroidManifest.xml` 加入 `companion_device_setup` 宣告。
+- 整理 `MainActivity.kt` 為底部雙分頁（控制／設定），設定頁依原廠風格分為一般與更新、外觀主題、診斷與回報（即時紀錄預設收合）、關於本 App，三語字串同步補齊。
+- 經使用者同意，將未使用的 `app/libs/`（杰理 `.aar` 與授權文字檔）移至 Windows 資源回收桶。
+- versionCode 11，`:app:assembleRelease` 通過（47 秒，Sdk1），`KenwoodTW-v1.2.0-release.apk` 約 12.9 MB，固定簽章 SHA-256 `f877ca62…0590` 相符。**新功能皆尚未實機驗證。**

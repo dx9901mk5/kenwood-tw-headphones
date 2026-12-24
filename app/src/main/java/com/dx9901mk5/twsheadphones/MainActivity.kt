@@ -1,6 +1,7 @@
 package com.dx9901mk5.twsheadphones
 
 import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -15,11 +16,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,17 +31,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -49,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +74,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.dx9901mk5.twsheadphones.codec.CdmHelper
+import com.dx9901mk5.twsheadphones.codec.CodecChoice
+import com.dx9901mk5.twsheadphones.codec.CodecController
+import com.dx9901mk5.twsheadphones.codec.CodecSnapshot
+import com.dx9901mk5.twsheadphones.codec.LdacQuality
 import com.dx9901mk5.twsheadphones.rcsp.DeviceProbe
 import com.dx9901mk5.twsheadphones.rcsp.EqSlot
 import com.dx9901mk5.twsheadphones.rcsp.EqSlots
@@ -76,6 +93,7 @@ import com.dx9901mk5.twsheadphones.report.LogReporter
 import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
 import com.dx9901mk5.twsheadphones.update.UpdateInfo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -117,6 +135,7 @@ private fun MainScreen() {
     val context = LocalContext.current
     val hp by HeadphoneManager.state.collectAsState()
     var granted by remember { mutableStateOf(hasBluetoothPermissions(context)) }
+    var tab by remember { mutableIntStateOf(0) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -129,38 +148,79 @@ private fun MainScreen() {
         if (granted) HeadphoneManager.loadBonded()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp)
-    ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall
-        )
-
-        Spacer(Modifier.height(16.dp))
-        HeadphoneCard(hp, granted) { permissionLauncher.launch(requiredPermissions()) }
-
-        if (hp.link == LinkState.CONNECTED) {
-            Spacer(Modifier.height(16.dp))
-            NoiseModeCard(hp)
-            Spacer(Modifier.height(16.dp))
-            SoundModeCard(hp)
-            Spacer(Modifier.height(16.dp))
-            CustomEqCard(hp)
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Outlined.Headphones, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_control)) }
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_settings)) }
+                )
+            }
         }
-
-        Spacer(Modifier.height(16.dp))
-        SettingsCard()
-        Spacer(Modifier.height(16.dp))
-        DiagnosticsCard()
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            if (tab == 0) {
+                ControlTab(hp, granted) { permissionLauncher.launch(requiredPermissions()) }
+            } else {
+                SettingsTab()
+            }
+        }
     }
+}
+
+@Composable
+private fun ControlTab(hp: HeadphoneState, granted: Boolean, requestPermission: () -> Unit) {
+    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyMedium)
+
+    Spacer(Modifier.height(16.dp))
+    HeadphoneCard(hp, granted, requestPermission)
+
+    if (hp.link == LinkState.CONNECTED) {
+        Spacer(Modifier.height(16.dp))
+        NoiseModeCard(hp)
+    }
+
+    if (granted) {
+        Spacer(Modifier.height(16.dp))
+        CodecCard(hp)
+    }
+
+    if (hp.link == LinkState.CONNECTED) {
+        Spacer(Modifier.height(16.dp))
+        SoundModeCard(hp)
+        Spacer(Modifier.height(16.dp))
+        CustomEqCard(hp)
+    }
+}
+
+@Composable
+private fun SettingsTab() {
+    Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall)
+    Text(
+        stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.bodySmall
+    )
+    Spacer(Modifier.height(16.dp))
+    SettingsCard()
+    Spacer(Modifier.height(16.dp))
+    DiagnosticsCard()
+    Spacer(Modifier.height(16.dp))
+    AboutCard()
 }
 
 @Composable
@@ -309,6 +369,199 @@ private fun batteryText(hp: HeadphoneState): String {
         true -> stringResource(R.string.battery_lr, pct(b.partner), pct(b.agent), pct(b.case))
         false -> stringResource(R.string.battery_lr, pct(b.agent), pct(b.partner), pct(b.case))
         null -> stringResource(R.string.battery_two, pct(b.agent), pct(b.partner), pct(b.case))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CodecCard(hp: HeadphoneState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf(CodecSnapshot()) }
+    var busy by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+
+    val targetAddress = hp.deviceAddress.ifBlank { null }
+    val associateOkText = stringResource(R.string.codec_associate_ok)
+    val associateFailFmt = stringResource(R.string.codec_associate_failed)
+    val switchOkFmt = stringResource(R.string.codec_switch_ok)
+    val switchFailFmt = stringResource(R.string.codec_switch_failed)
+
+    fun refreshCodec(delayMs: Long = 0L) {
+        scope.launch {
+            busy = true
+            if (delayMs > 0L) delay(delayMs)
+            snapshot = CodecController.readSnapshot(context, targetAddress) { HeadphoneManager.note(it) }
+            busy = false
+        }
+    }
+
+    val cdmLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            feedback = associateOkText
+            HeadphoneManager.note("cdm: association approved")
+            refreshCodec(delayMs = 500L)
+        } else {
+            HeadphoneManager.note("cdm: association cancelled (${res.resultCode})")
+        }
+    }
+
+    LaunchedEffect(hp.link, hp.deviceAddress) {
+        refreshCodec()
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.codec_section),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                TextButton(onClick = { refreshCodec() }, enabled = !busy) {
+                    Text(stringResource(R.string.refresh))
+                }
+            }
+
+            if (!snapshot.isA2dpConnected) {
+                Text(stringResource(R.string.codec_not_connected), style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
+
+            val detail = listOf(snapshot.currentCodecName, snapshot.sampleRateLabel, snapshot.bitsLabel)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+            Text(
+                if (detail.isNotBlank()) stringResource(R.string.codec_current, detail)
+                else stringResource(R.string.codec_unknown),
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            if (snapshot.cdmSupported && !snapshot.isAssociated && snapshot.deviceAddress.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        CdmHelper.requestAssociation(
+                            context = context,
+                            address = snapshot.deviceAddress,
+                            onIntentSender = { sender ->
+                                cdmLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                            },
+                            onCreated = {
+                                feedback = associateOkText
+                                refreshCodec(delayMs = 400L)
+                            },
+                            onError = { err ->
+                                feedback = String.format(associateFailFmt, err)
+                                HeadphoneManager.note("cdm: error $err")
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.codec_associate_btn))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.codec_associate_hint), style = MaterialTheme.typography.bodySmall)
+            } else if (snapshot.isAssociated) {
+                Text(stringResource(R.string.codec_associated), style = MaterialTheme.typography.bodySmall)
+            }
+
+            if (snapshot.selectable.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    snapshot.selectable.forEach { choice: CodecChoice ->
+                        val active = choice.typeId == snapshot.currentCodecType &&
+                            choice.name.equals(snapshot.currentCodecName, ignoreCase = true)
+                        val onClick: () -> Unit = {
+                            scope.launch {
+                                busy = true
+                                val res = CodecController.applyCodec(
+                                    context = context,
+                                    targetAddress = snapshot.deviceAddress,
+                                    choice = choice,
+                                    ldacQuality = if (choice.isLdac) snapshot.ldacQuality ?: LdacQuality.AUTO_ABR else null,
+                                    onLog = { HeadphoneManager.note(it) }
+                                )
+                                feedback = res.fold(
+                                    onSuccess = { String.format(switchOkFmt, choice.name) },
+                                    onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
+                                )
+                                delay(600L)
+                                snapshot = CodecController.readSnapshot(context, snapshot.deviceAddress) {
+                                    HeadphoneManager.note(it)
+                                }
+                                busy = false
+                            }
+                        }
+                        if (active) {
+                            Button(onClick = onClick, enabled = !busy) { Text(choice.name) }
+                        } else {
+                            OutlinedButton(onClick = onClick, enabled = !busy) { Text(choice.name) }
+                        }
+                    }
+                }
+            }
+
+            // LDAC 啟用時提供 4 檔音質切換（990 / 660 / 330 / ABR）
+            val ldacChoice = snapshot.selectable.firstOrNull { it.isLdac }
+            if (snapshot.isLdacActive && ldacChoice != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.codec_ldac_quality), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                val items = listOf(
+                    LdacQuality.QUALITY_990 to R.string.ldac_990,
+                    LdacQuality.BALANCED_660 to R.string.ldac_660,
+                    LdacQuality.CONNECTION_330 to R.string.ldac_330,
+                    LdacQuality.AUTO_ABR to R.string.ldac_abr,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items.forEach { (q, labelRes) ->
+                        val selected = snapshot.ldacQuality == q
+                        val label = stringResource(labelRes)
+                        val onClick: () -> Unit = {
+                            scope.launch {
+                                busy = true
+                                val res = CodecController.applyCodec(
+                                    context = context,
+                                    targetAddress = snapshot.deviceAddress,
+                                    choice = ldacChoice,
+                                    ldacQuality = q,
+                                    onLog = { HeadphoneManager.note(it) }
+                                )
+                                feedback = res.fold(
+                                    onSuccess = { String.format(switchOkFmt, "LDAC $label") },
+                                    onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
+                                )
+                                delay(600L)
+                                snapshot = CodecController.readSnapshot(context, snapshot.deviceAddress) {
+                                    HeadphoneManager.note(it)
+                                }
+                                busy = false
+                            }
+                        }
+                        if (selected) {
+                            Button(onClick = onClick, enabled = !busy) { Text(label) }
+                        } else {
+                            OutlinedButton(onClick = onClick, enabled = !busy) { Text(label) }
+                        }
+                    }
+                }
+            }
+
+            feedback?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 
@@ -509,8 +762,14 @@ private fun SettingsCard() {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_general), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_theme_title), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_theme_desc), style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
             SwitchRow(
                 title = stringResource(R.string.auto_update_title),
@@ -564,17 +823,28 @@ private fun SettingsCard() {
                         Text(stringResource(R.string.install))
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                OutlinedButton(
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.GITHUB_RELEASES_URL))
-                        runCatching { context.startActivity(intent) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.open_releases))
-                }
             }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.GITHUB_RELEASES_URL))
+                    runCatching { context.startActivity(intent) }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.open_releases))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutCard() {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.settings_about), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.settings_about_desc), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -601,6 +871,7 @@ private fun DiagnosticsCard() {
     val pickFirstText = stringResource(R.string.pick_first)
     val scope = rememberCoroutineScope()
     var probing by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
 
     fun copyReport() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -658,9 +929,14 @@ private fun DiagnosticsCard() {
                     Text(stringResource(R.string.clear_log))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            lines.takeLast(40).forEach {
-                Text(text = it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = { showLog = !showLog }) {
+                Text(stringResource(if (showLog) R.string.hide_log else R.string.show_log))
+            }
+            if (showLog) {
+                lines.takeLast(40).forEach {
+                    Text(text = it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp)
+                }
             }
         }
     }
