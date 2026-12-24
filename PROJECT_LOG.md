@@ -60,3 +60,9 @@
 - **自動檢查更新/下載安裝**：`update/UpdateChecker.kt`（查本專案 GitHub Releases latest、比對版號、下載 APK）＋ `update/ApkInstaller.kt`（PackageInstaller 喚起系統安裝）。設定頁可開關「自動檢查更新」（預設開，開啟時自動查一次）。更新來源＝GitHub Releases，所以日後每次發版要在這個 repo 建 Release 並附簽章 APK。
 - **待辦**：①已向 APP建制主管申請建置檔期，驗證 `:app:assembleRelease` 能編譯過（尚未編譯）。②藍牙 App 的編碼偵測回覆。③使用者提供耳機型號後做比對、再規劃協定側錄。
 - App 名稱目前用中性「耳機控制 / Headphone Control」當佔位；若要用原廠名當標題，商標風險你自行斟酌。
+
+## 2026-12-24 首次編譯通過
+- `:app:assembleRelease` **BUILD SUCCESSFUL in 41s**（SdkPool\Sdk1，init script 自動指派，無異常）。
+- 產出 `app/build/outputs/apk/release/KenwoodTW-v0.1.0-release.apk`（約 13.4 MB），固定簽章 SHA-256 `F8:77…05:90` 驗證相符，targetSdk 37。
+- 骨架與自動更新機制可編譯。尚未實機測試（啟動、更新流程、安裝權限）。
+- 下一步：要發 v0.1.0 測試 Release（讓朋友試安裝與自動更新）由使用者決定；功能面等耳機型號與協定側錄。
