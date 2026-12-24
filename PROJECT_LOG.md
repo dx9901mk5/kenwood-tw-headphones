@@ -2,6 +2,36 @@
 
 專案起於 2026-12-24。通用規範見上層 `..\CLAUDE.md`。範圍與原則見 `README.md`（**乾淨室、不含 OTA、不複製原廠素材**）。
 
+> 2026-12-24 資料夾由「KENWOOD耳機台版App」改名為「KENWOOD耳機EQ仿製App」。App 名稱、套件名稱、GitHub repo 網址都沒變。
+
+## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
+
+**現況**：最新正式版 **1.1.0（versionCode 10）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發晶片，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+
+| 功能 | 狀態 |
+| :--- | :--- |
+| 連線、左右耳電量、降噪／通透／關閉、內建音效 1～4 | 耳機已接受並讀回；**實際聽感沒有人回報過** |
+| 內建音效 5、編號與名稱（FLAT／BASS／CLEAR／DYNAMIC／VOCAL）的對應 | 未確認 |
+| 自訂 EQ（五組、10 段） | 只通過電腦端驗證，**未上機** |
+| 深色主題、App 內自動更新、Gmail 回報 | 回報可用；深色畫面與完整更新流程未實機確認 |
+| 充電盒電量 | 耳機沒有回應 |
+
+**下一步**
+1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，讀紀錄、修正、發下一版並給連結。
+2. 1.1.0 回報的判讀：`chip:`、`sound list:`、`sound N [E4xx]:` 有內容＝讀得到原廠音色；`< 5B 0E03 [00]`＝接受自訂 EQ；`custom EQ failed: status=01` 或 `no reply` 時，先試把內容第一個位元組改成 `01`。`00FF 03 13 x` 與緊接的 `0901 00 00 idx` 可對出音效名稱與編號。
+3. 編碼（LDAC）顯示與切換尚未做。建議用「裝置關聯」（CompanionDeviceManager），不要求 Shizuku，參考 `..\DX_Bluetooth_Wifi code\DXCodecMaster` 的 `CdmHelper.kt` 與 `docs\notes\2026-12-14_BluetoothCodecChanger_免Shizuku切換原理.md`；該做法仍待實機驗證。
+4. 其他：原廠風格的設定頁、風聲消除（代碼未知，不可猜）；`app/libs/` 的杰理 aar 已不使用，移除前先問使用者。
+
+**發版流程（使用者要求一律發正式版並給連結）**
+1. 調高 `app/build.gradle.kts` 的 versionCode／versionName。
+2. 先問 APP建制主管，回「可以開始」才編譯：`.\gradlew.bat :app:assembleRelease`（JDK 17；產物在 `D:\PCAssistantData\android-build\kenwood-tw\app\outputs\apk\release\`）。
+3. 核對版本，簽章 SHA-256 須為 `f877ca62073bb6dc3788adf6e4669ce3ae2d0aef71bae38bee661e4b522f0590`。
+4. 寫本檔，確認暫存清單沒有金鑰或 APK，提交並推送 `main`。
+5. `gh release create vX.Y.Z <apk> --target main --latest`，說明用繁中／簡中／英文；確認 `releases/latest` 與下載連結可用（App 靠它偵測更新）。
+6. 回報 APP建制主管；通知推文子代理「僅供知悉，不要對外發文」。
+
+**參考資料**：`D:\PCAssistantData\tmp\race\`（公開協定文件）、`D:\PCAssistantData\tmp\racetest\eq\`（EQ 離線驗證程式 `T2.java`），只在 5080，屬暫存。
+
 ## 進度檔用法
 - 完成重大進度後寫回本檔，並更新 `..\_Claude同步\WORKSPACE_STATUS.md` 對應列。
 - 筆記放 `docs\notes\`；不寫入密碼、金鑰、token。
@@ -165,3 +195,5 @@
 - 使用中的組別會記住，重新連線後自動再送；在耳機上切換音效時取消自訂狀態。整體音量自動下降，峰值不超過原廠曲線，避免破音。
 - 離線驗證（以公開的達發實機資料，資料不進 repo）：30 筆函式庫對照最大誤差 0.24 dB；48 組組合解碼後失敗 0；一般調法最大誤差多在 1 dB 內，極端鋸齒 3.4 dB。**尚未在 GLASS Core Pro 上驗證**，`0x0E03` 與 `0xE402` 在這支耳機上是否有回應未知。
 - versionCode 10。
+
+- 1.1.0 已發布：commit `de95089`，`:app:assembleRelease` 3 次皆通過（Sdk1），簽章 f877ca62…0590 相符。
