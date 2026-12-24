@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">耳機控制</string>
+    <string name="tagline">操控你自己耳機的獨立 App</string>
+    <string name="version_label">版本 %1$s</string>
+
+    <string name="settings">設定</string>
+    <string name="auto_update_title">自動檢查更新</string>
+    <string name="auto_update_desc">開啟時到 GitHub 檢查新版本，再下載安裝</string>
+    <string name="check_update_now">立即檢查更新</string>
+    <string name="checking_update">檢查更新中…</string>
+    <string name="update_available">有新版本：%1$s</string>
+    <string name="update_none">已是最新版本</string>
+    <string name="update_failed">檢查更新失敗</string>
+    <string name="downloading">下載中…</string>
+    <string name="install">安裝</string>
+    <string name="open_releases">開啟發布頁</string>
+
+    <string name="headphone_section">耳機</string>
+    <string name="not_connected">尚未連線</string>
+    <string name="features_coming">降噪 / 通透 / EQ 等功能開發中</string>
+</resources>

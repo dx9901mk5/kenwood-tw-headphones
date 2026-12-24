@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">耳机控制</string>
+    <string name="tagline">操控你自己耳机的独立 App</string>
+    <string name="version_label">版本 %1$s</string>
+
+    <string name="settings">设置</string>
+    <string name="auto_update_title">自动检查更新</string>
+    <string name="auto_update_desc">启动时到 GitHub 检查新版本，再下载安装</string>
+    <string name="check_update_now">立即检查更新</string>
+    <string name="checking_update">检查更新中…</string>
+    <string name="update_available">有新版本：%1$s</string>
+    <string name="update_none">已是最新版本</string>
+    <string name="update_failed">检查更新失败</string>
+    <string name="downloading">下载中…</string>
+    <string name="install">安装</string>
+    <string name="open_releases">打开发布页</string>
+
+    <string name="headphone_section">耳机</string>
+    <string name="not_connected">尚未连接</string>
+    <string name="features_coming">降噪 / 通透 / EQ 等功能开发中</string>
+</resources>

@@ -19,3 +19,8 @@ vendor_analysis/
 *.apks
 *.apk
 *.so
+
+# 私鑰備份資料夾整個排除（含 keystore 與密碼備份）
+私鑰備份/
+keystore.properties*
+*.properties.bak

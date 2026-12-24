@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Headphone Control</string>
+    <string name="tagline">Independent controller for your own headphones</string>
+    <string name="version_label">Version %1$s</string>
+
+    <string name="settings">Settings</string>
+    <string name="auto_update_title">Auto-check for updates</string>
+    <string name="auto_update_desc">Check GitHub for a new version on launch, then download and install</string>
+    <string name="check_update_now">Check for updates now</string>
+    <string name="checking_update">Checking for updates…</string>
+    <string name="update_available">New version available: %1$s</string>
+    <string name="update_none">You are on the latest version</string>
+    <string name="update_failed">Update check failed</string>
+    <string name="downloading">Downloading…</string>
+    <string name="install">Install</string>
+    <string name="open_releases">Open releases page</string>
+
+    <string name="headphone_section">Headphone</string>
+    <string name="not_connected">Not connected</string>
+    <string name="features_coming">ANC / Transparency / EQ features are under development</string>
+</resources>
