@@ -1,9 +1,12 @@
 package com.dx9901mk5.twsheadphones.rcsp
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.jieli.bluetooth.bean.BleScanMessage
 import com.jieli.bluetooth.bean.BluetoothOption
 import com.jieli.bluetooth.bean.base.BaseError
@@ -32,6 +35,7 @@ data class FoundDevice(
     val address: String,
     val rssi: Int?,
     val bonded: Boolean,
+    val audio: Boolean = false,
 )
 
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, FAILED }
@@ -86,6 +90,15 @@ object HeadphoneManager {
 
     private var appContext: Context? = null
     private var voiceModes: List<VoiceMode> = emptyList()
+
+    // 切換耳機：先斷開目前這支，收到斷線（或逾時）後再連下一支
+    private val handler = Handler(Looper.getMainLooper())
+    private var pending: SavedDevice? = null
+    private var previousAddress: String? = null
+    private val pendingTimeout = Runnable {
+        if (pending != null) log("switch: no disconnect event, connecting anyway")
+        connectPending()
+    }
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     private fun log(msg: String) {
@@ -122,8 +135,11 @@ object HeadphoneManager {
         runCatching {
             val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
             val bonded = adapter?.bondedDevices.orEmpty().map {
-                FoundDevice(it, it.name ?: it.address, it.address, null, true)
-            }
+                FoundDevice(
+                    it, it.name ?: it.address, it.address, null, true,
+                    audio = it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO,
+                )
+            }.sortedByDescending { it.audio }
             _state.update { s ->
                 val others = s.found.filter { f -> bonded.none { b -> b.address == f.address } }
                 s.copy(found = bonded + others)
@@ -142,32 +158,86 @@ object HeadphoneManager {
         controller?.bluetoothManager?.stopScan()
     }
 
-    /** viaSpp＝true 用 SPP，false 用 BLE。兩種都可試，看耳機吃哪一種。 */
-    fun connect(found: FoundDevice, viaSpp: Boolean) {
-        val bt = controller?.bluetoothManager ?: return
+    /** 連到指定耳機；若已連著另一支，會先斷開再切換。 */
+    fun connect(target: SavedDevice) {
         stopScan()
+        val cur = _state.value
+        val busy = cur.link == LinkState.CONNECTED || cur.link == LinkState.CONNECTING
+        if (busy && cur.deviceAddress != target.address) {
+            log("switch ${cur.deviceName} -> ${target.name}")
+            previousAddress = cur.deviceAddress
+            pending = target
+            handler.removeCallbacks(pendingTimeout)
+            handler.postDelayed(pendingTimeout, 3_000)
+            disconnectCurrent()
+        } else {
+            clearPending()
+            doConnect(target)
+        }
+    }
+
+    fun disconnect() {
+        clearPending()
+        disconnectCurrent()
+    }
+
+    private fun clearPending() {
+        pending = null
+        handler.removeCallbacks(pendingTimeout)
+    }
+
+    private fun connectPending() {
+        val next = pending ?: return
+        clearPending()
+        doConnect(next)
+    }
+
+    private fun remoteDevice(address: String): BluetoothDevice? = runCatching {
+        val ctx = appContext ?: return null
+        (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.getRemoteDevice(address)
+    }.getOrNull()
+
+    private fun doConnect(target: SavedDevice) {
+        val bt = controller?.bluetoothManager ?: return
+        val device = remoteDevice(target.address)
+        resetDeviceState()
         _state.update {
             it.copy(
-                link = LinkState.CONNECTING,
-                deviceName = found.name,
-                deviceAddress = found.address,
+                link = if (device == null) LinkState.FAILED else LinkState.CONNECTING,
+                deviceName = target.name,
+                deviceAddress = target.address,
                 lastError = null,
             )
         }
-        val type = if (viaSpp) BluetoothConstant.PROTOCOL_TYPE_SPP else BluetoothConstant.PROTOCOL_TYPE_BLE
-        log("connect ${found.name} [${found.address}] via ${if (viaSpp) "SPP" else "BLE"}")
-        runCatching { bt.connect(found.device, type) }
+        log("connect ${target.name} [${target.address}] via ${if (target.viaSpp) "SPP" else "BLE"}")
+        if (device == null) return
+        val type = if (target.viaSpp) BluetoothConstant.PROTOCOL_TYPE_SPP else BluetoothConstant.PROTOCOL_TYPE_BLE
+        runCatching { bt.connect(device, type) }
             .onFailure {
                 log("connect threw: ${it.message}")
                 _state.update { s -> s.copy(link = LinkState.FAILED, lastError = it.message) }
             }
     }
 
-    fun disconnect() {
+    private fun disconnectCurrent() {
         val c = controller ?: return
-        val dev = c.usingDevice
+        val dev = c.usingDevice ?: remoteDevice(_state.value.deviceAddress)
         log("disconnect")
         runCatching { if (dev != null) c.bluetoothManager?.disconnect(dev) else c.bluetoothManager?.disconnect() }
+    }
+
+    /** 清掉上一支耳機的電量、模式與 EQ，避免切換後顯示舊資料。 */
+    private fun resetDeviceState() {
+        voiceModes = emptyList()
+        _state.update {
+            it.copy(
+                battery = Battery(),
+                supportedModes = emptyList(),
+                currentMode = null,
+                eq = null,
+                eqPresets = emptyList(),
+            )
+        }
     }
 
     /** 連線成功後把耳機資訊全部讀一次。 */
@@ -301,17 +371,13 @@ object HeadphoneManager {
                 StateCode.CONNECTION_FAILED ->
                     _state.update { it.copy(link = LinkState.FAILED) }
                 else -> {
-                    voiceModes = emptyList()
-                    _state.update {
-                        it.copy(
-                            link = LinkState.DISCONNECTED,
-                            battery = Battery(),
-                            supportedModes = emptyList(),
-                            currentMode = null,
-                            eq = null,
-                            eqPresets = emptyList(),
-                        )
-                    }
+                    // 切換後才晚到的上一支斷線事件，不可影響目前這支
+                    if (pending == null && device != null && device.address == previousAddress &&
+                        device.address != _state.value.deviceAddress
+                    ) return
+                    resetDeviceState()
+                    _state.update { it.copy(link = LinkState.DISCONNECTED) }
+                    connectPending()
                 }
             }
         }

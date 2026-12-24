@@ -103,3 +103,10 @@
 - 新增 `report/LogReporter.kt`：診斷卡按「用 Gmail 回報紀錄」→ 開 Gmail（沒有就用其他郵件 App，再沒有就複製），收件人／主旨／內容帶好，由使用者自己按傳送。藍牙位址遮蔽只留後兩碼。
 - 新增閃退紀錄（存 App 私有目錄 `last_crash.txt`），下次回報時一併附上。
 - `:app:assembleRelease` 通過，簽章相符。寄信流程與耳機功能都還沒實機驗證。
+
+## 2026-12-24 0.2.2：展開勾選清單、記憶與切換、改名（使用者要求）
+- 藍牙清單預設收合，點了才展開；可勾選多支，存在 `rcsp/SavedDevices.kt`（SharedPreferences），每支各記 BLE／SPP。
+- 切換：先斷開目前這支，收到斷線事件（或 3 秒逾時）再連下一支；切換時清掉上一支的電量／模式／EQ。
+- App 名稱加註「KENWOOD模擬」（三語）；package 不變，可直接覆蓋更新。
+- 修正標題與系統狀態列重疊（edge-to-edge ＋ safeDrawingPadding，系統列圖示固定深色）。
+- `:app:assembleRelease` 通過、簽章相符。畫面、勾選、切換與耳機功能都還沒實機驗證。

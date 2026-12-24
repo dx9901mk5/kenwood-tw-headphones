@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">耳机控制</string>
+    <string name="app_name">KENWOOD模拟 耳机控制</string>
     <string name="tagline">操控你自己耳机的独立 App</string>
     <string name="version_label">版本 %1$s</string>
 
@@ -22,13 +22,13 @@
     <string name="perm_needed">需要蓝牙权限才能找到并控制耳机</string>
     <string name="grant_permission">授予权限</string>
     <string name="connected">已连接</string>
-    <string name="connecting">正在连接 %1$s…</string>
+    <string name="connecting">连接中 %1$s…</string>
     <string name="connect_failed">连接失败。请改用另一种方式（BLE／SPP），或到设置关闭“设备认证”后重启 App 再试。</string>
     <string name="disconnect">断开连接</string>
     <string name="refresh">重新读取</string>
     <string name="cancel">取消</string>
     <string name="ok">确定</string>
-    <string name="pick_device">选择你的耳机，再点 BLE 或 SPP 连接</string>
+    <string name="pick_device">勾选要操作的耳机，App 会记住你的选择</string>
     <string name="scan">扫描</string>
     <string name="stop_scan">停止扫描</string>
     <string name="paired_devices">已配对设备</string>
@@ -67,4 +67,10 @@
     <string name="report_by_mail">用 Gmail 反馈记录</string>
     <string name="report_intro">请在这里描述问题（按了什么、发生什么事）：</string>
     <string name="no_mail_app">找不到邮件 App，已改为复制记录</string>
+    <string name="none_selected">尚未选择耳机，请展开下方列表勾选</string>
+    <string name="expand_list">选择耳机（展开蓝牙列表）</string>
+    <string name="collapse_list">收起列表</string>
+    <string name="connect">连接</string>
+    <string name="switch_to">切换</string>
+    <string name="connect_method">连接方式</string>
 </resources>

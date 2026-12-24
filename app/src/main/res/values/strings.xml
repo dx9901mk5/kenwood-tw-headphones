@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Headphone Control</string>
+    <string name="app_name">KENWOOD Sim Headphone Control</string>
     <string name="tagline">Independent controller for your own headphones</string>
     <string name="version_label">Version %1$s</string>
 
@@ -22,13 +22,13 @@
     <string name="perm_needed">Bluetooth permission is required to find and control the headphones</string>
     <string name="grant_permission">Grant permission</string>
     <string name="connected">Connected</string>
-    <string name="connecting">Connecting to %1$s…</string>
+    <string name="connecting">Connecting %1$s…</string>
     <string name="connect_failed">Connection failed. Try the other method (BLE / SPP), or turn off device authentication in Settings and restart the app.</string>
     <string name="disconnect">Disconnect</string>
     <string name="refresh">Refresh</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
-    <string name="pick_device">Pick your headphones, then tap BLE or SPP to connect</string>
+    <string name="pick_device">Tick the headphones you want to control. Your choice is remembered.</string>
     <string name="scan">Scan</string>
     <string name="stop_scan">Stop scan</string>
     <string name="paired_devices">Paired devices</string>
@@ -67,4 +67,10 @@
     <string name="report_by_mail">Report log via Gmail</string>
     <string name="report_intro">Please describe the problem here (what you tapped, what happened):</string>
     <string name="no_mail_app">No mail app found. The log was copied instead.</string>
+    <string name="none_selected">No headphones selected. Open the list below and tick yours.</string>
+    <string name="expand_list">Choose headphones</string>
+    <string name="collapse_list">Close list</string>
+    <string name="connect">Connect</string>
+    <string name="switch_to">Switch</string>
+    <string name="connect_method">Method</string>
 </resources>

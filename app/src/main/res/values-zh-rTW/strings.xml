@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">耳機控制</string>
+    <string name="app_name">KENWOOD模擬 耳機控制</string>
     <string name="tagline">操控你自己耳機的獨立 App</string>
     <string name="version_label">版本 %1$s</string>
 
@@ -22,13 +22,13 @@
     <string name="perm_needed">需要藍牙權限才能找到並控制耳機</string>
     <string name="grant_permission">授予權限</string>
     <string name="connected">已連線</string>
-    <string name="connecting">正在連線 %1$s…</string>
+    <string name="connecting">連線中 %1$s…</string>
     <string name="connect_failed">連線失敗。請改用另一種方式（BLE／SPP），或到設定關閉「裝置認證」後重開 App 再試。</string>
     <string name="disconnect">中斷連線</string>
     <string name="refresh">重新讀取</string>
     <string name="cancel">取消</string>
     <string name="ok">確定</string>
-    <string name="pick_device">選擇你的耳機，再點 BLE 或 SPP 連線</string>
+    <string name="pick_device">勾選要操作的耳機，App 會記住你的選擇</string>
     <string name="scan">掃描</string>
     <string name="stop_scan">停止掃描</string>
     <string name="paired_devices">已配對裝置</string>
@@ -67,4 +67,10 @@
     <string name="report_by_mail">用 Gmail 回報紀錄</string>
     <string name="report_intro">請在這裡描述問題（按了什麼、發生什麼事）：</string>
     <string name="no_mail_app">找不到郵件 App，已改為複製紀錄</string>
+    <string name="none_selected">尚未選擇耳機，請展開下方清單勾選</string>
+    <string name="expand_list">選擇耳機（展開藍牙清單）</string>
+    <string name="collapse_list">收合清單</string>
+    <string name="connect">連線</string>
+    <string name="switch_to">切換</string>
+    <string name="connect_method">連線方式</string>
 </resources>

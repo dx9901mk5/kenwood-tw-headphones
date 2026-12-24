@@ -11,9 +11,12 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,13 +26,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +65,8 @@ import com.dx9901mk5.twsheadphones.rcsp.EqSlots
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneManager
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneState
 import com.dx9901mk5.twsheadphones.rcsp.LinkState
+import com.dx9901mk5.twsheadphones.rcsp.SavedDevice
+import com.dx9901mk5.twsheadphones.rcsp.SavedDevices
 import com.dx9901mk5.twsheadphones.report.LogReporter
 import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
@@ -69,6 +77,9 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 畫面固定淺色，系統列圖示一律用深色才看得清楚
+        val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         LogReporter.installCrashRecorder(this)
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         HeadphoneManager.init(
@@ -129,6 +140,7 @@ private fun MainScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
@@ -159,6 +171,15 @@ private fun MainScreen() {
 
 @Composable
 private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermission: () -> Unit) {
+    val context = LocalContext.current
+    var saved by remember { mutableStateOf(SavedDevices.load(context)) }
+    var expanded by remember { mutableStateOf(false) }
+
+    fun update(list: List<SavedDevice>) {
+        saved = list
+        SavedDevices.save(context, list)
+    }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.headphone_section), style = MaterialTheme.typography.titleMedium)
@@ -173,90 +194,131 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
                 return@Column
             }
 
-            when (hp.link) {
-                LinkState.CONNECTED -> {
-                    Text(hp.deviceName, style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.connected), style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(6.dp))
-                    Text(batteryText(hp), style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        OutlinedButton(onClick = { HeadphoneManager.refreshAll() }) {
-                            Text(stringResource(R.string.refresh))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = { HeadphoneManager.disconnect() }) {
-                            Text(stringResource(R.string.disconnect))
-                        }
-                    }
-                }
-
-                LinkState.CONNECTING -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.connecting, hp.deviceName))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { HeadphoneManager.disconnect() }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-
-                else -> {
-                    if (hp.link == LinkState.FAILED) {
-                        Text(
-                            stringResource(R.string.connect_failed),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    Text(stringResource(R.string.pick_device), style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        Button(
-                            onClick = {
-                                if (hp.scanning) HeadphoneManager.stopScan() else HeadphoneManager.startScan()
-                            }
-                        ) {
-                            Text(stringResource(if (hp.scanning) R.string.stop_scan else R.string.scan))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(onClick = { HeadphoneManager.loadBonded() }) {
-                            Text(stringResource(R.string.paired_devices))
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (hp.found.isEmpty()) {
-                        Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
-                    }
-                    hp.found.forEach { f ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(f.name, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    f.address + (f.rssi?.let { "  ${it}dBm" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            TextButton(onClick = { HeadphoneManager.connect(f, viaSpp = false) }) { Text("BLE") }
-                            TextButton(onClick = { HeadphoneManager.connect(f, viaSpp = true) }) { Text("SPP") }
-                        }
-                    }
-                }
+            // 已勾選的耳機：點「連線」即連線或切換
+            if (saved.isEmpty()) {
+                Text(stringResource(R.string.none_selected), style = MaterialTheme.typography.bodyMedium)
+            }
+            saved.forEach { d ->
+                SavedDeviceRow(
+                    device = d,
+                    hp = hp,
+                    onMethod = { spp ->
+                        update(saved.map { if (it.address == d.address) it.copy(viaSpp = spp) else it })
+                    },
+                )
             }
 
+            if (hp.link == LinkState.FAILED) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.connect_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
             hp.lastError?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.last_error, it),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    expanded = !expanded
+                    if (expanded) HeadphoneManager.loadBonded() else HeadphoneManager.stopScan()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(if (expanded) R.string.collapse_list else R.string.expand_list))
+            }
+
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.pick_device), style = MaterialTheme.typography.bodySmall)
+                TextButton(
+                    onClick = { if (hp.scanning) HeadphoneManager.stopScan() else HeadphoneManager.startScan() }
+                ) {
+                    Text(stringResource(if (hp.scanning) R.string.stop_scan else R.string.scan))
+                }
+                if (hp.found.isEmpty()) {
+                    Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
+                }
+                hp.found.forEach { f ->
+                    val checked = saved.any { it.address == f.address }
+                    val toggle = {
+                        if (checked) {
+                            if (hp.deviceAddress == f.address &&
+                                (hp.link == LinkState.CONNECTED || hp.link == LinkState.CONNECTING)
+                            ) HeadphoneManager.disconnect()
+                            update(saved.filter { it.address != f.address })
+                        } else {
+                            update(saved + SavedDevice(f.address, f.name))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { toggle() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = { toggle() })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(f.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                f.address + (f.rssi?.let { "  ${it}dBm" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedDeviceRow(device: SavedDevice, hp: HeadphoneState, onMethod: (Boolean) -> Unit) {
+    val current = hp.deviceAddress == device.address
+    val connected = current && hp.link == LinkState.CONNECTED
+    val connecting = current && hp.link == LinkState.CONNECTING
+
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(device.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    when {
+                        connected -> stringResource(R.string.connected)
+                        connecting -> stringResource(R.string.connecting, "")
+                        else -> stringResource(R.string.not_connected)
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            when {
+                connected -> OutlinedButton(onClick = { HeadphoneManager.disconnect() }) {
+                    Text(stringResource(R.string.disconnect))
+                }
+                connecting -> OutlinedButton(onClick = { HeadphoneManager.disconnect() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+                else -> Button(onClick = { HeadphoneManager.connect(device) }) {
+                    Text(stringResource(if (hp.link == LinkState.CONNECTED) R.string.switch_to else R.string.connect))
+                }
+            }
+        }
+        if (connected) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(batteryText(hp), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { HeadphoneManager.refreshAll() }) { Text(stringResource(R.string.refresh)) }
+            }
+        } else if (!connecting) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.connect_method), style = MaterialTheme.typography.bodySmall)
+                FilterChip(selected = !device.viaSpp, onClick = { onMethod(false) }, label = { Text("BLE") })
+                FilterChip(selected = device.viaSpp, onClick = { onMethod(true) }, label = { Text("SPP") })
             }
         }
     }
