@@ -59,6 +59,7 @@ import com.dx9901mk5.twsheadphones.rcsp.EqSlots
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneManager
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneState
 import com.dx9901mk5.twsheadphones.rcsp.LinkState
+import com.dx9901mk5.twsheadphones.report.LogReporter
 import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
 import com.dx9901mk5.twsheadphones.update.UpdateInfo
@@ -68,6 +69,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LogReporter.installCrashRecorder(this)
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         HeadphoneManager.init(
             context = this,
@@ -574,17 +576,34 @@ private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (
 private fun DiagnosticsCard() {
     val context = LocalContext.current
     val lines by HeadphoneManager.log.collectAsState()
+    val hp by HeadphoneManager.state.collectAsState()
     val copiedText = stringResource(R.string.copied)
+    val introText = stringResource(R.string.report_intro)
+    val noMailText = stringResource(R.string.no_mail_app)
+
+    fun copyReport() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("log", LogReporter.buildReport(context, hp, lines)))
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.diagnostics), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.diagnostics_desc), style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    if (!LogReporter.sendByEmail(context, introText, hp, lines)) {
+                        copyReport()
+                        Toast.makeText(context, noMailText, Toast.LENGTH_LONG).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(stringResource(R.string.report_by_mail)) }
+            Spacer(Modifier.height(4.dp))
             Row {
                 OutlinedButton(onClick = {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("log", lines.joinToString("\n")))
+                    copyReport()
                     Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.copy_log)) }
                 Spacer(Modifier.width(8.dp))

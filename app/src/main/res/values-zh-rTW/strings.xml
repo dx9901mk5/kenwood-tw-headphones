@@ -60,8 +60,11 @@
     <string name="device_auth_desc">平常保持開啟。連不上時可關閉並重開 App 再試</string>
     <string name="restart_needed">重新開啟 App 後生效</string>
     <string name="diagnostics">診斷紀錄</string>
-    <string name="diagnostics_desc">連線過程紀錄，供排除問題用，不會上傳。</string>
+    <string name="diagnostics_desc">連線過程紀錄，供排除問題用。只有你按下方按鈕並自行傳送時才會寄出。</string>
     <string name="copy_log">複製紀錄</string>
     <string name="clear_log">清除</string>
     <string name="copied">已複製</string>
+    <string name="report_by_mail">用 Gmail 回報紀錄</string>
+    <string name="report_intro">請在這裡描述問題（按了什麼、發生什麼事）：</string>
+    <string name="no_mail_app">找不到郵件 App，已改為複製紀錄</string>
 </resources>

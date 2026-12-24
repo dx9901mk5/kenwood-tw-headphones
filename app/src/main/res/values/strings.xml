@@ -60,8 +60,11 @@
     <string name="device_auth_desc">Keep on normally. If connecting fails, turn off and restart the app to retry</string>
     <string name="restart_needed">Restart the app to apply</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_desc">Connection log, for troubleshooting. Nothing is uploaded.</string>
+    <string name="diagnostics_desc">Connection log, for troubleshooting. It is only sent when you tap the button below and press send.</string>
     <string name="copy_log">Copy log</string>
     <string name="clear_log">Clear</string>
     <string name="copied">Copied</string>
+    <string name="report_by_mail">Report log via Gmail</string>
+    <string name="report_intro">Please describe the problem here (what you tapped, what happened):</string>
+    <string name="no_mail_app">No mail app found. The log was copied instead.</string>
 </resources>

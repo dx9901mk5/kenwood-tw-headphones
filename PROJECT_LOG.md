@@ -98,3 +98,8 @@
 - 仍未在 GLASS Core Pro 上驗證。等朋友回報診斷紀錄。
 - 未通知推文代理（測試版、只給朋友試，使用者沒要求對外推廣）。
 - 2026-12-24 使用者要求改為正式版以便自動更新：`v0.2.0` 已取消 pre-release 並設為 latest，`releases/latest` 回傳 v0.2.0 與 APK。之後每次修正：調高 `versionCode`／`versionName` → 建置 → 用同一把金鑰簽章 → 建新的正式 Release 並附 APK，已安裝的 App 就會自動偵測更新。
+
+## 2026-12-24 0.2.1：用 Gmail 回報紀錄（使用者要求）
+- 新增 `report/LogReporter.kt`：診斷卡按「用 Gmail 回報紀錄」→ 開 Gmail（沒有就用其他郵件 App，再沒有就複製），收件人／主旨／內容帶好，由使用者自己按傳送。藍牙位址遮蔽只留後兩碼。
+- 新增閃退紀錄（存 App 私有目錄 `last_crash.txt`），下次回報時一併附上。
+- `:app:assembleRelease` 通過，簽章相符。寄信流程與耳機功能都還沒實機驗證。
