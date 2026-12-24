@@ -17,7 +17,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,16 +29,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -61,18 +56,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.dx9901mk5.twsheadphones.rcsp.DeviceProbe
-import com.dx9901mk5.twsheadphones.rcsp.EqSlot
-import com.dx9901mk5.twsheadphones.rcsp.EqSlots
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneManager
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneState
 import com.dx9901mk5.twsheadphones.rcsp.LinkState
+import com.dx9901mk5.twsheadphones.rcsp.NoiseMode
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevice
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevices
 import com.dx9901mk5.twsheadphones.report.LogReporter
 import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
 import com.dx9901mk5.twsheadphones.update.UpdateInfo
-import com.jieli.bluetooth.bean.device.eq.EqInfo
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -82,12 +75,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         LogReporter.installCrashRecorder(this)
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        HeadphoneManager.init(
-            context = this,
-            useAuth = prefs.getBoolean("device_auth", true),
-            preferSpp = false,
-        )
+        HeadphoneManager.init(this)
         setContent {
             MaterialTheme {
                 Surface(
@@ -101,24 +89,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Android 11 以下的藍牙權限在安裝時就已授予，不需要詢問。 */
 private fun requiredPermissions(): Array<String> =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        arrayOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        )
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
     } else {
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        emptyArray()
     }
 
-private fun hasBluetoothPermissions(context: Context): Boolean {
-    val needed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-    } else {
-        listOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
-    return needed.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+private fun hasBluetoothPermissions(context: Context): Boolean = requiredPermissions().all {
+    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
 }
 
 @Composable
@@ -159,8 +139,8 @@ private fun MainScreen() {
         if (hp.link == LinkState.CONNECTED) {
             Spacer(Modifier.height(16.dp))
             NoiseModeCard(hp)
-            Spacer(Modifier.height(16.dp))
-            EqCard(hp)
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.eq_later), style = MaterialTheme.typography.bodySmall)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -200,13 +180,7 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
                 Text(stringResource(R.string.none_selected), style = MaterialTheme.typography.bodyMedium)
             }
             saved.forEach { d ->
-                SavedDeviceRow(
-                    device = d,
-                    hp = hp,
-                    onMethod = { spp ->
-                        update(saved.map { if (it.address == d.address) it.copy(viaSpp = spp) else it })
-                    },
-                )
+                SavedDeviceRow(d, hp)
             }
 
             if (hp.link == LinkState.FAILED) {
@@ -230,7 +204,7 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
             OutlinedButton(
                 onClick = {
                     expanded = !expanded
-                    if (expanded) HeadphoneManager.loadBonded() else HeadphoneManager.stopScan()
+                    if (expanded) HeadphoneManager.loadBonded()
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -240,11 +214,6 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
             if (expanded) {
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.pick_device), style = MaterialTheme.typography.bodySmall)
-                TextButton(
-                    onClick = { if (hp.scanning) HeadphoneManager.stopScan() else HeadphoneManager.startScan() }
-                ) {
-                    Text(stringResource(if (hp.scanning) R.string.stop_scan else R.string.scan))
-                }
                 if (hp.found.isEmpty()) {
                     Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodySmall)
                 }
@@ -268,7 +237,7 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
                         Column(modifier = Modifier.weight(1f)) {
                             Text(f.name, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                f.address + (f.rssi?.let { "  ${it}dBm" } ?: ""),
+                                f.address,
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -280,7 +249,7 @@ private fun HeadphoneCard(hp: HeadphoneState, granted: Boolean, requestPermissio
 }
 
 @Composable
-private fun SavedDeviceRow(device: SavedDevice, hp: HeadphoneState, onMethod: (Boolean) -> Unit) {
+private fun SavedDeviceRow(device: SavedDevice, hp: HeadphoneState) {
     val current = hp.deviceAddress == device.address
     val connected = current && hp.link == LinkState.CONNECTED
     val connecting = current && hp.link == LinkState.CONNECTING
@@ -315,12 +284,6 @@ private fun SavedDeviceRow(device: SavedDevice, hp: HeadphoneState, onMethod: (B
                 Text(batteryText(hp), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { HeadphoneManager.refreshAll() }) { Text(stringResource(R.string.refresh)) }
             }
-        } else if (!connecting) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.connect_method), style = MaterialTheme.typography.bodySmall)
-                FilterChip(selected = !device.viaSpp, onClick = { onMethod(false) }, label = { Text("BLE") })
-                FilterChip(selected = device.viaSpp, onClick = { onMethod(true) }, label = { Text("SPP") })
-            }
         }
     }
 }
@@ -329,10 +292,10 @@ private fun SavedDeviceRow(device: SavedDevice, hp: HeadphoneState, onMethod: (B
 private fun batteryText(hp: HeadphoneState): String {
     val b = hp.battery
     fun pct(v: Int) = if (v > 0) "$v%" else "--"
-    return if (b.left > 0 || b.right > 0 || b.case > 0) {
-        stringResource(R.string.battery_lr, pct(b.left), pct(b.right), pct(b.case))
-    } else {
-        stringResource(R.string.battery_single, pct(b.single))
+    return when (b.agentIsRight) {
+        true -> stringResource(R.string.battery_lr, pct(b.partner), pct(b.agent), pct(b.case))
+        false -> stringResource(R.string.battery_lr, pct(b.agent), pct(b.partner), pct(b.case))
+        null -> stringResource(R.string.battery_two, pct(b.agent), pct(b.partner), pct(b.case))
     }
 }
 
@@ -343,162 +306,33 @@ private fun NoiseModeCard(hp: HeadphoneState) {
             Text(stringResource(R.string.noise_mode), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             val modes = listOf(
-                HeadphoneManager.MODE_ANC to R.string.mode_anc,
-                HeadphoneManager.MODE_TRANSPARENT to R.string.mode_transparent,
-                HeadphoneManager.MODE_OFF to R.string.mode_off,
+                NoiseMode.ANC to R.string.mode_anc,
+                NoiseMode.TRANSPARENT to R.string.mode_transparent,
+                NoiseMode.OFF to R.string.mode_off,
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 modes.forEach { (mode, label) ->
-                    val selected = hp.currentMode == mode
-                    if (selected) {
-                        Button(onClick = { HeadphoneManager.setMode(mode) }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(label))
-                        }
+                    val onClick: () -> Unit = { HeadphoneManager.setMode(mode) }
+                    // 通透代碼要先從耳機學到才能使用
+                    val enabled = mode != NoiseMode.TRANSPARENT || hp.transparentFilter != null
+                    if (hp.mode == mode) {
+                        Button(onClick = onClick, modifier = Modifier.weight(1f)) { Text(stringResource(label)) }
                     } else {
-                        OutlinedButton(onClick = { HeadphoneManager.setMode(mode) }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f)) {
                             Text(stringResource(label))
                         }
                     }
                 }
             }
-            if (hp.supportedModes.isEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.mode_unknown_hint), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
+            if (hp.transparentFilter == null) {
+                Text(stringResource(R.string.learn_transparent), style = MaterialTheme.typography.bodyMedium)
             }
-        }
-    }
-}
-
-@Composable
-private fun EqCard(hp: HeadphoneState) {
-    val context = LocalContext.current
-    val slotDefault = stringResource(R.string.slot_default)
-    var slots by remember { mutableStateOf(EqSlots.load(context) { String.format(slotDefault, it) }) }
-    var renaming by remember { mutableStateOf<Int?>(null) }
-    val eq = hp.eq
-    var gains by remember(eq?.gains) { mutableStateOf(eq?.gains.orEmpty()) }
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.eq), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-
-            if (eq == null || eq.gains.isEmpty()) {
-                Text(stringResource(R.string.eq_unavailable), style = MaterialTheme.typography.bodySmall)
-                return@Column
-            }
-
-            // 耳機內建預設
-            val presetNames = mapOf(
-                EqInfo.MODE_STANDARD to R.string.eq_standard,
-                EqInfo.MODE_ROCK to R.string.eq_rock,
-                EqInfo.MODE_POPULAR to R.string.eq_pop,
-                EqInfo.MODE_CLASSICAL to R.string.eq_classical,
-                EqInfo.MODE_JAZZ to R.string.eq_jazz,
-                EqInfo.MODE_COUNTRY to R.string.eq_country,
+            Text(
+                stringResource(R.string.raw_code, hp.filter?.toString() ?: "--"),
+                style = MaterialTheme.typography.bodySmall
             )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                presetNames.forEach { (mode, label) ->
-                    val preset = hp.eqPresets.firstOrNull { it.mode == mode }
-                    val onClick = {
-                        HeadphoneManager.setEq(mode, preset?.gains ?: List(eq.gains.size) { 0 })
-                    }
-                    if (eq.mode == mode) {
-                        Button(onClick = onClick) { Text(stringResource(label)) }
-                    } else {
-                        OutlinedButton(onClick = onClick) { Text(stringResource(label)) }
-                    }
-                }
-            }
-
-            // 自訂各頻段
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.eq_custom), style = MaterialTheme.typography.bodyLarge)
-            gains.forEachIndexed { i, g ->
-                val freq = eq.freqs.getOrNull(i)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = freq?.let { if (it >= 1000) "${it / 1000}k" else "$it" } ?: "${i + 1}",
-                        modifier = Modifier.width(44.dp),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Slider(
-                        value = g.toFloat(),
-                        onValueChange = { v ->
-                            gains = gains.toMutableList().also { it[i] = v.toInt() }
-                        },
-                        valueRange = -8f..8f,
-                        steps = 15,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = if (g > 0) "+$g" else "$g",
-                        modifier = Modifier.width(32.dp),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-            Button(
-                onClick = { HeadphoneManager.setEq(HeadphoneManager.EQ_MODE_CUSTOM, gains) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.apply))
-            }
-
-            // 五組自訂（可儲存、改名）
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.my_eq), style = MaterialTheme.typography.bodyLarge)
-            slots.forEachIndexed { i, slot ->
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = {
-                            if (slot.gains.size == gains.size) {
-                                gains = slot.gains
-                                HeadphoneManager.setEq(HeadphoneManager.EQ_MODE_CUSTOM, slot.gains)
-                            }
-                        },
-                        enabled = slot.gains.size == gains.size,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            if (slot.gains.isEmpty()) "${slot.name}${stringResource(R.string.empty_slot)}" else slot.name
-                        )
-                    }
-                    TextButton(onClick = {
-                        slots = slots.toMutableList().also { it[i] = slot.copy(gains = gains) }
-                        EqSlots.save(context, slots)
-                    }) { Text(stringResource(R.string.save_here)) }
-                    TextButton(onClick = { renaming = i }) { Text(stringResource(R.string.rename)) }
-                }
-            }
         }
-    }
-
-    renaming?.let { index ->
-        var text by remember(index) { mutableStateOf(slots[index].name) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.rename)) },
-            text = {
-                OutlinedTextField(value = text, onValueChange = { text = it.take(20) }, singleLine = true)
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val name = text.trim()
-                    if (name.isNotEmpty()) {
-                        slots = slots.toMutableList().also { it[index] = EqSlot(name, slots[index].gains) }
-                        EqSlots.save(context, slots)
-                    }
-                    renaming = null
-                }) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
     }
 }
 
@@ -509,7 +343,6 @@ private fun SettingsCard() {
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 
     var autoUpdate by remember { mutableStateOf(prefs.getBoolean("auto_update", true)) }
-    var deviceAuth by remember { mutableStateOf(prefs.getBoolean("device_auth", true)) }
     var checking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -519,7 +352,6 @@ private fun SettingsCard() {
     val noneText = stringResource(R.string.update_none)
     val failedText = stringResource(R.string.update_failed)
     val availableFmt = stringResource(R.string.update_available)
-    val restartText = stringResource(R.string.restart_needed)
 
     fun runCheck() {
         scope.launch {
@@ -554,17 +386,6 @@ private fun SettingsCard() {
                 autoUpdate = it
                 prefs.edit().putBoolean("auto_update", it).apply()
             }
-            Spacer(Modifier.height(8.dp))
-            SwitchRow(
-                title = stringResource(R.string.device_auth_title),
-                desc = stringResource(R.string.device_auth_desc),
-                checked = deviceAuth,
-            ) {
-                deviceAuth = it
-                prefs.edit().putBoolean("device_auth", it).apply()
-                Toast.makeText(context, restartText, Toast.LENGTH_LONG).show()
-            }
-
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { runCheck() },
@@ -668,7 +489,8 @@ private fun DiagnosticsCard() {
                             try {
                                 // 停掉進行中的連線嘗試，避免干擾偵測
                                 if (hp.link == LinkState.CONNECTING) HeadphoneManager.disconnect()
-                                DeviceProbe.run(context, targets)
+                                // 已連上就直接回報，偵測會搶用同一個控制通道
+                                if (hp.link != LinkState.CONNECTED) DeviceProbe.run(context, targets)
                             } finally {
                                 probing = false
                             }

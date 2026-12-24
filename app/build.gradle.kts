@@ -23,8 +23,8 @@ android {
         applicationId = "com.dx9901mk5.twsheadphones"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.2.3"
+        versionCode = 6
+        versionName = "0.3.0"
         base.archivesName.set("KenwoodTW-v${versionName}")
 
         // 自動更新用：指向本專案的 GitHub Releases
@@ -100,12 +100,6 @@ android {
 }
 
 dependencies {
-    // 杰理官方 RCSP SDK（Apache-2.0），aar 放在 app/libs；不含 OTA
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
-    implementation("com.google.code.gson:gson:2.11.0")
-    // SDK 的資源樣式需要 AppCompat
-    implementation("androidx.appcompat:appcompat:1.7.0")
-
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -4,83 +4,82 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
-import com.jieli.bluetooth.bean.BleScanMessage
-import com.jieli.bluetooth.bean.BluetoothOption
-import com.jieli.bluetooth.bean.base.BaseError
-import com.jieli.bluetooth.bean.base.VoiceMode
-import com.jieli.bluetooth.bean.device.eq.EqInfo
-import com.jieli.bluetooth.bean.device.eq.EqPresetInfo
-import com.jieli.bluetooth.bean.device.status.BatteryInfo
-import com.jieli.bluetooth.bean.response.ADVInfoResponse
-import com.jieli.bluetooth.constant.AttrAndFunCode
-import com.jieli.bluetooth.constant.BluetoothConstant
-import com.jieli.bluetooth.constant.StateCode
-import com.jieli.bluetooth.impl.rcsp.RCSPController
-import com.jieli.bluetooth.interfaces.rcsp.callback.BTRcspEventCallback
-import com.jieli.bluetooth.interfaces.rcsp.callback.OnRcspActionCallback
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
-/** 掃描或已配對清單中的一台裝置。 */
-data class FoundDevice(
-    val device: BluetoothDevice,
-    val name: String,
-    val address: String,
-    val rssi: Int?,
-    val bonded: Boolean,
-    val audio: Boolean = false,
-)
+/** 已配對清單中的一台裝置。 */
+data class FoundDevice(val name: String, val address: String, val audio: Boolean)
 
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, FAILED }
 
-/** 電量（-1 表示未知）。 */
-data class Battery(
-    val left: Int = -1,
-    val right: Int = -1,
-    val case: Int = -1,
-    val single: Int = -1,
-)
+enum class NoiseMode { OFF, ANC, TRANSPARENT }
 
-/** EQ 狀態：mode 為 SDK 的 EqInfo.MODE_*；gains 每個頻段的增益。 */
-data class EqState(
-    val mode: Int,
-    val gains: List<Int>,
-    val freqs: List<Int>,
+/** 電量（-1 表示未知）。agent 是與手機連線的那一耳，partner 是另一耳。 */
+data class Battery(
+    val agent: Int = -1,
+    val partner: Int = -1,
+    val case: Int = -1,
+    /** agent 是否為右耳；null 表示耳機沒有回報左右。 */
+    val agentIsRight: Boolean? = null,
 )
 
 data class HeadphoneState(
     val link: LinkState = LinkState.DISCONNECTED,
     val deviceName: String = "",
     val deviceAddress: String = "",
-    val scanning: Boolean = false,
     val found: List<FoundDevice> = emptyList(),
     val battery: Battery = Battery(),
-    /** 耳機回報支援的噪聲模式（VoiceMode.VOICE_MODE_*）；空表示尚未取得或不支援。 */
-    val supportedModes: List<Int> = emptyList(),
-    val currentMode: Int? = null,
-    val eq: EqState? = null,
-    val eqPresets: List<EqState> = emptyList(),
+    /** 耳機回報的原始噪音模式代碼；null 表示尚未讀到。 */
+    val filter: Int? = null,
+    /** 從耳機學到的通透代碼；null 表示還沒學到，此時不會送出通透指令。 */
+    val transparentFilter: Int? = null,
+    val eqPreset: Int? = null,
     val lastError: String? = null,
-)
+) {
+    val mode: NoiseMode?
+        get() = when (filter) {
+            null -> null
+            0 -> NoiseMode.OFF
+            in 1..4 -> NoiseMode.ANC
+            else -> NoiseMode.TRANSPARENT
+        }
+}
 
 /**
- * 包裝杰理官方 RCSP SDK（Apache-2.0）：初始化、掃描、連線、電量、降噪/通透、EQ。
- * 不含 OTA。所有狀態經 [state] 給畫面；[log] 是診斷紀錄，方便實機測試時回報。
+ * 透過經典藍牙 RFCOMM 以達發 RACE 協定控制耳機：電量、降噪／通透／關閉。
+ * 不含韌體升級，也不送出任何寫入儲存區的指令。[log] 為診斷紀錄。
  */
 @SuppressLint("MissingPermission")
 object HeadphoneManager {
 
-    const val MODE_OFF = VoiceMode.VOICE_MODE_CLOSE
-    const val MODE_ANC = VoiceMode.VOICE_MODE_DENOISE
-    const val MODE_TRANSPARENT = VoiceMode.VOICE_MODE_TRANSPARENT
-    const val EQ_MODE_CUSTOM = EqInfo.MODE_CUSTOM
+    private val RACE_UUID: UUID = UUID.fromString("00000000-0000-0000-0099-aabbccddeeff")
+
+    private const val ID_CASE_BATTERY = 0x0040
+    private const val ID_STATUS = 0x0901
+    private const val ID_AGENT_SIDE = 0x0CD4
+    private const val ID_BATTERY = 0x0CD6
+    private const val ID_RELAY_LIST = 0x0D00
+    private const val ID_RELAY = 0x0D01
+    private const val ID_ANC = 0x0E06
+    private const val MODULE_EQ = 0
+    private const val MODULE_ANC = 5
+    private const val PREF = "noise_filters"
 
     private val _state = MutableStateFlow(HeadphoneState())
     val state: StateFlow<HeadphoneState> = _state
@@ -88,224 +87,27 @@ object HeadphoneManager {
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var appContext: Context? = null
-    private var voiceModes: List<VoiceMode> = emptyList()
-
-    // 切換耳機：先斷開目前這支，收到斷線（或逾時）後再連下一支
-    private val handler = Handler(Looper.getMainLooper())
-    private var pending: SavedDevice? = null
-    private var previousAddress: String? = null
-    private val pendingTimeout = Runnable {
-        if (pending != null) log("switch: no disconnect event, connecting anyway")
-        connectPending()
-    }
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
+    /** 一次連線的所有狀態；換耳機時整個丟棄，舊連線的事件就不會影響新的。 */
+    private class Session(val target: SavedDevice) {
+        @Volatile var socket: BluetoothSocket? = null
+        @Volatile var partnerId: Int? = null
+        @Volatile var ancFilter = 1
+        @Volatile var lastStatus: String? = null
+        /** 尚可嘗試的通透 type 位元組；耳機拒絕時換下一個。 */
+        @Volatile var pendingTypes: List<Int> = emptyList()
+        @Volatile var pendingFilter = 0
+        var job: Job? = null
+    }
+
+    @Volatile private var session: Session? = null
+
     private fun log(msg: String) {
-        val line = "${timeFmt.format(Date())} $msg"
-        _log.update { (it + line).takeLast(300) }
-    }
-
-    private val controller: RCSPController?
-        get() = if (RCSPController.isInit()) RCSPController.getInstance() else null
-
-    /** 初始化 SDK。useAuth＝是否做裝置認證（預設開；連不上時可在設定關掉重試）。 */
-    fun init(context: Context, useAuth: Boolean, preferSpp: Boolean) {
-        if (RCSPController.isInit()) return
-        val ctx = context.applicationContext
-        appContext = ctx
-        runCatching {
-            val option = BluetoothOption.createDefaultOption()
-                .setUseMultiDevice(false)
-                .setUseDeviceAuth(useAuth)
-                .setReconnect(false)
-                .setPriority(if (preferSpp) BluetoothOption.PREFER_SPP else BluetoothOption.PREFER_BLE)
-            RCSPController.init(ctx, option)
-            RCSPController.getInstance().addBTRcspEventCallback(callback)
-            log("SDK init ok (auth=$useAuth, prefer=${if (preferSpp) "SPP" else "BLE"})")
-        }.onFailure {
-            log("SDK init failed: ${it.javaClass.simpleName}: ${it.message}")
-            _state.update { s -> s.copy(lastError = it.message) }
-        }
-    }
-
-    /** 列出系統已配對的裝置（耳機通常已經用一般藍牙配對好）。 */
-    fun loadBonded() {
-        val ctx = appContext ?: return
-        runCatching {
-            val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-            val bonded = adapter?.bondedDevices.orEmpty().map {
-                FoundDevice(
-                    it, it.name ?: it.address, it.address, null, true,
-                    audio = it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO,
-                )
-            }.sortedByDescending { it.audio }
-            _state.update { s ->
-                val others = s.found.filter { f -> bonded.none { b -> b.address == f.address } }
-                s.copy(found = bonded + others)
-            }
-            log("bonded devices: ${bonded.size}")
-        }.onFailure { log("loadBonded failed: ${it.message}") }
-    }
-
-    fun startScan() {
-        val bt = controller?.bluetoothManager ?: return
-        val r = bt.scan(BluetoothConstant.SCAN_TYPE_BLE, 20_000)
-        log("scan(BLE) -> $r")
-    }
-
-    fun stopScan() {
-        controller?.bluetoothManager?.stopScan()
-    }
-
-    /** 連到指定耳機；若已連著另一支，會先斷開再切換。 */
-    fun connect(target: SavedDevice) {
-        stopScan()
-        val cur = _state.value
-        val busy = cur.link == LinkState.CONNECTED || cur.link == LinkState.CONNECTING
-        if (busy && cur.deviceAddress != target.address) {
-            log("switch ${cur.deviceName} -> ${target.name}")
-            previousAddress = cur.deviceAddress
-            pending = target
-            handler.removeCallbacks(pendingTimeout)
-            handler.postDelayed(pendingTimeout, 3_000)
-            disconnectCurrent()
-        } else {
-            clearPending()
-            doConnect(target)
-        }
-    }
-
-    fun disconnect() {
-        clearPending()
-        disconnectCurrent()
-    }
-
-    private fun clearPending() {
-        pending = null
-        handler.removeCallbacks(pendingTimeout)
-    }
-
-    private fun connectPending() {
-        val next = pending ?: return
-        clearPending()
-        doConnect(next)
-    }
-
-    private fun remoteDevice(address: String): BluetoothDevice? = runCatching {
-        val ctx = appContext ?: return null
-        (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.getRemoteDevice(address)
-    }.getOrNull()
-
-    private fun doConnect(target: SavedDevice) {
-        val bt = controller?.bluetoothManager ?: return
-        val device = remoteDevice(target.address)
-        resetDeviceState()
-        _state.update {
-            it.copy(
-                link = if (device == null) LinkState.FAILED else LinkState.CONNECTING,
-                deviceName = target.name,
-                deviceAddress = target.address,
-                lastError = null,
-            )
-        }
-        log("connect ${target.name} [${target.address}] via ${if (target.viaSpp) "SPP" else "BLE"}")
-        if (device == null) return
-        val type = if (target.viaSpp) BluetoothConstant.PROTOCOL_TYPE_SPP else BluetoothConstant.PROTOCOL_TYPE_BLE
-        runCatching { bt.connect(device, type) }
-            .onFailure {
-                log("connect threw: ${it.message}")
-                _state.update { s -> s.copy(link = LinkState.FAILED, lastError = it.message) }
-            }
-    }
-
-    private fun disconnectCurrent() {
-        val c = controller ?: return
-        val dev = c.usingDevice ?: remoteDevice(_state.value.deviceAddress)
-        log("disconnect")
-        runCatching { if (dev != null) c.bluetoothManager?.disconnect(dev) else c.bluetoothManager?.disconnect() }
-    }
-
-    /** 清掉上一支耳機的電量、模式與 EQ，避免切換後顯示舊資料。 */
-    private fun resetDeviceState() {
-        voiceModes = emptyList()
-        _state.update {
-            it.copy(
-                battery = Battery(),
-                supportedModes = emptyList(),
-                currentMode = null,
-                eq = null,
-                eqPresets = emptyList(),
-            )
-        }
-    }
-
-    /** 連線成功後把耳機資訊全部讀一次。 */
-    fun refreshAll() {
-        val c = controller ?: return
-        val dev = c.usingDevice ?: return
-        c.getAllVoiceModes(dev, action("getAllVoiceModes"))
-        c.getCurrentVoiceMode(dev, action("getCurrentVoiceMode"))
-        c.getEqInfo(dev, action("getEqInfo"))
-        c.getDeviceSettingsInfo(
-            dev,
-            0x01 shl AttrAndFunCode.ADV_TYPE_BATTERY_QUANTITY,
-            object : OnRcspActionCallback<ADVInfoResponse> {
-                override fun onSuccess(device: BluetoothDevice?, message: ADVInfoResponse?) {
-                    log("battery(adv): L=${message?.leftDeviceQuantity} R=${message?.rightDeviceQuantity} case=${message?.chargingBinQuantity}")
-                    if (message != null) applyAdv(message)
-                }
-
-                override fun onError(device: BluetoothDevice?, error: BaseError?) {
-                    log("getDeviceSettingsInfo error: ${describe(error)}")
-                }
-            }
-        )
-    }
-
-    /** 切換噪聲模式：MODE_OFF / MODE_ANC / MODE_TRANSPARENT。 */
-    fun setMode(mode: Int) {
-        val c = controller ?: return
-        val dev = c.usingDevice ?: return
-        val vm = voiceModes.firstOrNull { it.mode == mode } ?: VoiceMode().setMode(mode)
-        log("setCurrentVoiceMode -> $mode")
-        c.setCurrentVoiceMode(dev, vm, object : OnRcspActionCallback<Boolean> {
-            override fun onSuccess(device: BluetoothDevice?, message: Boolean?) {
-                log("setCurrentVoiceMode ok ($message)")
-                _state.update { it.copy(currentMode = mode, lastError = null) }
-                c.getCurrentVoiceMode(dev, action("getCurrentVoiceMode"))
-            }
-
-            override fun onError(device: BluetoothDevice?, error: BaseError?) {
-                log("setCurrentVoiceMode error: ${describe(error)}")
-                _state.update { it.copy(lastError = describe(error)) }
-            }
-        })
-    }
-
-    /** 套用 EQ：mode 用 SDK 的 EqInfo.MODE_*；自訂用 EQ_MODE_CUSTOM 並帶各頻段增益。 */
-    fun setEq(mode: Int, gains: List<Int>) {
-        val c = controller ?: return
-        val dev = c.usingDevice ?: return
-        val current = _state.value.eq
-        val bytes = ByteArray(gains.size) { gains[it].toByte() }
-        val info = if (current != null && current.freqs.isNotEmpty() && current.freqs.size == gains.size) {
-            EqInfo(mode, bytes, current.freqs.toIntArray())
-        } else {
-            EqInfo(mode, bytes)
-        }
-        log("configEqInfo mode=$mode gains=$gains")
-        c.configEqInfo(dev, info, object : OnRcspActionCallback<Boolean> {
-            override fun onSuccess(device: BluetoothDevice?, message: Boolean?) {
-                log("configEqInfo ok ($message)")
-                _state.update { it.copy(eq = EqState(mode, gains, current?.freqs.orEmpty()), lastError = null) }
-            }
-
-            override fun onError(device: BluetoothDevice?, error: BaseError?) {
-                log("configEqInfo error: ${describe(error)}")
-                _state.update { it.copy(lastError = describe(error)) }
-            }
-        })
+        val line = synchronized(timeFmt) { timeFmt.format(Date()) } + " " + msg
+        _log.update { (it + line).takeLast(400) }
     }
 
     /** 供其他元件（例如晶片偵測）寫入同一份診斷紀錄。 */
@@ -315,115 +117,290 @@ object HeadphoneManager {
         _log.value = emptyList()
     }
 
-    private fun action(name: String) = object : OnRcspActionCallback<Boolean> {
-        override fun onSuccess(device: BluetoothDevice?, message: Boolean?) {
-            log("$name ok ($message)")
-        }
-
-        override fun onError(device: BluetoothDevice?, error: BaseError?) {
-            log("$name error: ${describe(error)}")
-        }
+    fun init(context: Context) {
+        appContext = context.applicationContext
     }
 
-    private fun describe(error: BaseError?): String =
-        if (error == null) "unknown" else "code=${error.code} sub=${error.subCode} ${error.message.orEmpty()}"
+    private fun adapter() =
+        (appContext?.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
-    private fun applyAdv(adv: ADVInfoResponse) {
-        _state.update {
-            it.copy(
-                battery = it.battery.copy(
-                    left = adv.leftDeviceQuantity,
-                    right = adv.rightDeviceQuantity,
-                    case = adv.chargingBinQuantity,
+    /** 列出系統已配對的裝置，音訊裝置排前面。 */
+    fun loadBonded() {
+        runCatching {
+            val list = adapter()?.bondedDevices.orEmpty().map {
+                FoundDevice(
+                    it.name ?: it.address, it.address,
+                    it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO,
                 )
+            }.sortedByDescending { it.audio }
+            _state.update { it.copy(found = list) }
+        }.onFailure { log("loadBonded failed: ${it.message}") }
+    }
+
+    /** 連到指定耳機；若已連著另一支會直接切換。 */
+    fun connect(target: SavedDevice) {
+        closeSession()
+        val s = Session(target)
+        session = s
+        _state.update {
+            HeadphoneState(
+                link = LinkState.CONNECTING,
+                deviceName = target.name,
+                deviceAddress = target.address,
+                found = it.found,
+                transparentFilter = loadTransparent(target.address),
             )
         }
+        log("connect ${target.name} [${target.address}]")
+        s.job = scope.launch { runSession(s) }
     }
 
-    private fun EqInfo.toState(): EqState = EqState(
-        mode = mode,
-        gains = value?.map { it.toInt() }.orEmpty(),
-        freqs = freqs?.toList().orEmpty(),
-    )
+    fun disconnect() {
+        log("disconnect")
+        closeSession()
+        _state.update { HeadphoneState(found = it.found) }
+    }
 
-    private val callback = object : BTRcspEventCallback() {
+    private fun closeSession() {
+        val old = session ?: return
+        session = null
+        old.job?.cancel()
+        runCatching { old.socket?.close() }
+    }
 
-        override fun onDiscoveryStatus(bBle: Boolean, bStart: Boolean) {
-            log("discovery ble=$bBle start=$bStart")
-            _state.update { it.copy(scanning = bStart) }
-        }
-
-        override fun onDiscovery(device: BluetoothDevice?, bleScanMessage: BleScanMessage?) {
-            device ?: return
-            val name = runCatching { device.name }.getOrNull() ?: return
-            _state.update { s ->
-                if (s.found.any { it.address == device.address }) s
-                else s.copy(found = s.found + FoundDevice(device, name, device.address, bleScanMessage?.rssi, false))
+    private suspend fun runSession(s: Session) {
+        try {
+            val device = adapter()?.getRemoteDevice(s.target.address) ?: throw IOException("Bluetooth is off")
+            val socket = openSocket(s, device)
+            if (session !== s) {
+                socket.close()
+                return
             }
-        }
-
-        override fun onConnection(device: BluetoothDevice?, status: Int) {
-            log("onConnection ${device?.address} status=$status")
-            when (status) {
-                StateCode.CONNECTION_OK -> {
-                    _state.update { it.copy(link = LinkState.CONNECTED, lastError = null) }
-                    refreshAll()
-                }
-                StateCode.CONNECTION_CONNECTING, StateCode.CONNECTION_CONNECTED ->
-                    _state.update { it.copy(link = LinkState.CONNECTING) }
-                StateCode.CONNECTION_FAILED ->
-                    _state.update { it.copy(link = LinkState.FAILED) }
-                else -> {
-                    // 切換後才晚到的上一支斷線事件，不可影響目前這支
-                    if (pending == null && device != null && device.address == previousAddress &&
-                        device.address != _state.value.deviceAddress
-                    ) return
-                    resetDeviceState()
-                    _state.update { it.copy(link = LinkState.DISCONNECTED) }
-                    connectPending()
+            log("connected")
+            _state.update { it.copy(link = LinkState.CONNECTED, lastError = null) }
+            val poll = scope.launch {
+                readAll(s)
+                // 使用者在耳機上觸控切換時，部分機型不會主動通知，所以定時讀取模式
+                while (isActive && session === s) {
+                    delay(3_000)
+                    send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0), quiet = true)
                 }
             }
-        }
-
-        override fun onError(error: BaseError?) {
-            log("onError: ${describe(error)}")
-            _state.update { it.copy(lastError = describe(error)) }
-        }
-
-        override fun onBatteryChange(device: BluetoothDevice?, batteryInfo: BatteryInfo?) {
-            log("onBatteryChange ${batteryInfo?.battery}")
-            val v = batteryInfo?.battery ?: return
-            _state.update { it.copy(battery = it.battery.copy(single = v)) }
-        }
-
-        override fun onDeviceSettingsInfo(device: BluetoothDevice?, mask: Int, dataInfo: ADVInfoResponse?) {
-            log("onDeviceSettingsInfo mask=$mask L=${dataInfo?.leftDeviceQuantity} R=${dataInfo?.rightDeviceQuantity}")
-            if (dataInfo != null && (mask and (0x01 shl AttrAndFunCode.ADV_TYPE_BATTERY_QUANTITY)) != 0) {
-                applyAdv(dataInfo)
+            try {
+                val parser = RaceParser()
+                val chunk = ByteArray(1024)
+                val input = socket.inputStream
+                while (session === s) {
+                    val n = input.read(chunk)
+                    if (n < 0) throw IOException("closed by headphones")
+                    parser.feed(chunk, n).forEach { handle(s, it) }
+                }
+            } finally {
+                poll.cancel()
             }
-        }
-
-        override fun onVoiceModeList(device: BluetoothDevice?, voiceModes: MutableList<VoiceMode>?) {
-            val list = voiceModes.orEmpty()
-            this@HeadphoneManager.voiceModes = list
-            log("onVoiceModeList ${list.map { it.mode }}")
-            _state.update { it.copy(supportedModes = list.map { m -> m.mode }) }
-        }
-
-        override fun onCurrentVoiceMode(device: BluetoothDevice?, voiceMode: VoiceMode?) {
-            log("onCurrentVoiceMode ${voiceMode?.mode}")
-            _state.update { it.copy(currentMode = voiceMode?.mode) }
-        }
-
-        override fun onEqChange(device: BluetoothDevice?, eqInfo: EqInfo?) {
-            log("onEqChange $eqInfo")
-            if (eqInfo != null) _state.update { it.copy(eq = eqInfo.toState()) }
-        }
-
-        override fun onEqPresetChange(device: BluetoothDevice?, eqPresetInfo: EqPresetInfo?) {
-            log("onEqPresetChange n=${eqPresetInfo?.number}")
-            val presets = eqPresetInfo?.eqInfos.orEmpty().map { it.toState() }
-            _state.update { it.copy(eqPresets = presets) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // 使用者主動斷線或切換時 session 已不是自己，不需回報錯誤
+            if (session === s) {
+                val wasUp = _state.value.link == LinkState.CONNECTED
+                log("link lost: ${e.javaClass.simpleName}: ${e.message}")
+                closeSession()
+                _state.update {
+                    HeadphoneState(
+                        link = if (wasUp) LinkState.DISCONNECTED else LinkState.FAILED,
+                        deviceName = it.deviceName,
+                        deviceAddress = it.deviceAddress,
+                        found = it.found,
+                        lastError = e.message,
+                    )
+                }
+            }
         }
     }
+
+    /** RFCOMM 第一次常因耳機忙碌失敗，隔一秒再試一次。 */
+    private suspend fun openSocket(s: Session, device: BluetoothDevice): BluetoothSocket {
+        var error: IOException? = null
+        repeat(2) { attempt ->
+            if (attempt > 0) delay(1_000)
+            val socket = device.createRfcommSocketToServiceRecord(RACE_UUID)
+            s.socket = socket
+            // connect() 不理會協程取消，逾時以關閉 socket 中斷
+            val watchdog = scope.launch {
+                delay(12_000)
+                runCatching { socket.close() }
+            }
+            try {
+                socket.connect()
+                return socket
+            } catch (e: IOException) {
+                log("open attempt ${attempt + 1}: ${e.message}")
+                runCatching { socket.close() }
+                error = e
+            } finally {
+                watchdog.cancel()
+            }
+        }
+        throw error ?: IOException("connect failed")
+    }
+
+    private fun send(s: Session, frame: RaceFrame, quiet: Boolean = false) {
+        if (!quiet) log("> $frame")
+        try {
+            val out = s.socket?.outputStream ?: return
+            synchronized(s) {
+                out.write(frame.encode())
+                out.flush()
+            }
+        } catch (e: IOException) {
+            log("send failed: ${e.message}")
+        }
+    }
+
+    /** 重新讀取全部狀態（只有讀取指令）。 */
+    fun refreshAll() {
+        val s = session ?: return
+        scope.launch { readAll(s) }
+    }
+
+    private suspend fun readAll(s: Session) {
+        s.lastStatus = null
+        listOf(
+            RaceFrame.command(ID_AGENT_SIDE),
+            RaceFrame.command(ID_BATTERY, 0),
+            RaceFrame.command(ID_BATTERY, 1),
+            RaceFrame.command(ID_CASE_BATTERY),
+            RaceFrame.command(ID_STATUS, MODULE_ANC, 0),
+            RaceFrame.command(ID_STATUS, MODULE_EQ, 0),
+            RaceFrame.command(ID_RELAY_LIST),
+        ).forEach {
+            if (session !== s) return
+            send(s, it)
+            delay(200)
+        }
+    }
+
+    /** 切換噪音模式。通透代碼必須先從耳機學到，否則不送指令並回傳 false。 */
+    fun setMode(mode: NoiseMode): Boolean {
+        val s = session ?: return false
+        if (_state.value.link != LinkState.CONNECTED) return false
+        when (mode) {
+            NoiseMode.OFF -> {
+                s.pendingTypes = emptyList()
+                sendNoise(s, 0x00, 0x0B)
+            }
+            NoiseMode.ANC -> {
+                s.pendingTypes = emptyList()
+                sendNoise(s, 0x00, 0x0A, s.ancFilter, 0x01)
+            }
+            NoiseMode.TRANSPARENT -> {
+                val f = _state.value.transparentFilter ?: return false
+                val types = if (f in 5..7) listOf(0x01, 0x04) else listOf(0x04, 0x00, 0x01)
+                s.pendingFilter = f
+                s.pendingTypes = types.drop(1)
+                sendNoise(s, 0x00, 0x0A, f, types.first())
+            }
+        }
+        return true
+    }
+
+    /** 噪音指令只影響收到的那一耳，所以也轉送給另一耳，最後讀回確認。 */
+    private fun sendNoise(s: Session, vararg payload: Int) {
+        val frame = RaceFrame.command(ID_ANC, *payload)
+        scope.launch {
+            send(s, frame)
+            delay(150)
+            s.partnerId?.let { send(s, relay(it, frame)) }
+            delay(500)
+            s.lastStatus = null
+            send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0))
+        }
+    }
+
+    private fun relay(partner: Int, inner: RaceFrame) =
+        RaceFrame(RaceFrame.CMD, ID_RELAY, byteArrayOf(0x05, partner.toByte()) + inner.encode())
+
+    private fun handle(s: Session, f: RaceFrame) {
+        // 定時讀取的相同回覆不重複寫進紀錄
+        val text = f.toString()
+        val isAncStatus = f.id == ID_STATUS && f.u8(0) == MODULE_ANC
+        if (!isAncStatus || text != s.lastStatus) log("< $text")
+        if (isAncStatus) s.lastStatus = text
+        if (session !== s) return
+
+        when (f.id) {
+            ID_AGENT_SIDE -> if (f.type == RaceFrame.RSP && f.u8(0) == 0 && f.u8(1) in 0..1) {
+                _state.update { it.copy(battery = it.battery.copy(agentIsRight = f.u8(1) == 1)) }
+            }
+
+            ID_BATTERY -> if (f.type == RaceFrame.IND && f.u8(0) == 0 && f.u8(2) in 1..100) {
+                val v = f.u8(2)
+                _state.update {
+                    it.copy(battery = if (f.u8(1) == 0) it.battery.copy(agent = v) else it.battery.copy(partner = v))
+                }
+            }
+
+            ID_CASE_BATTERY -> if (f.type == RaceFrame.RSP && f.u8(0) == 0 && f.u8(1) in 1..100) {
+                _state.update { it.copy(battery = it.battery.copy(case = f.u8(1))) }
+            }
+
+            ID_STATUS -> if (f.u8(1) == 0 && f.u8(2) == 0 && f.u8(3) >= 0) {
+                when (f.u8(0)) {
+                    MODULE_ANC -> onFilter(s, f.u8(3))
+                    MODULE_EQ -> _state.update { it.copy(eqPreset = f.u8(3)) }
+                }
+            }
+
+            ID_ANC -> if (f.type == RaceFrame.RSP) onNoiseReply(s, f)
+
+            ID_RELAY_LIST -> {
+                // 內容為 <類型 編號> 一對一對排列，類型 5 是另一耳；編號會變，每次以最新的為準
+                val at = (0 until f.payload.size - 1 step 2).firstOrNull { f.u8(it) == 0x05 }
+                val id = at?.let { f.u8(it + 1) }
+                s.partnerId = id
+                if (id != null && _state.value.battery.partner < 0) {
+                    send(s, relay(id, RaceFrame.command(ID_BATTERY, 0)))
+                }
+            }
+
+            ID_RELAY -> if (f.type == RaceFrame.IND && f.payload.size > 8) {
+                val inner = f.payload.copyOfRange(2, f.payload.size)
+                RaceParser().feed(inner, inner.size).forEach { i ->
+                    if (i.id == ID_BATTERY && i.type == RaceFrame.IND && i.u8(0) == 0 && i.u8(2) in 1..100) {
+                        _state.update { it.copy(battery = it.battery.copy(partner = i.u8(2))) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onNoiseReply(s: Session, f: RaceFrame) {
+        if (f.u8(0) == 0) {
+            s.pendingTypes = emptyList()
+            _state.update { it.copy(lastError = null) }
+            return
+        }
+        val next = s.pendingTypes.firstOrNull()
+        if (next != null) {
+            s.pendingTypes = s.pendingTypes.drop(1)
+            sendNoise(s, 0x00, 0x0A, s.pendingFilter, next)
+        } else {
+            _state.update { it.copy(lastError = "status=%02X".format(f.u8(0))) }
+        }
+    }
+
+    private fun onFilter(s: Session, filter: Int) {
+        if (filter in 1..4) s.ancFilter = filter
+        if (filter > 4 && _state.value.transparentFilter != filter) {
+            log("learned transparency filter=$filter")
+            appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+                ?.edit()?.putInt(s.target.address, filter)?.apply()
+        }
+        _state.update {
+            it.copy(filter = filter, transparentFilter = if (filter > 4) filter else it.transparentFilter)
+        }
+    }
+
+    private fun loadTransparent(address: String): Int? =
+        appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.getInt(address, -1)?.takeIf { it > 4 }
 }

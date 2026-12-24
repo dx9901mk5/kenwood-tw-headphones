@@ -126,3 +126,12 @@
 - 判讀：出現 `<= Airoha SPP`／`Airoha BLE` 即達發；出現 `<= JieLi BLE` 即杰理。
 - 連線失敗提示不再建議關閉裝置認證；README 的晶片說明改為「確認中」。
 - 編譯通過、簽章相符；偵測流程尚未實機驗證。
+
+## 2026-12-24 第二份實機回報與 0.3.0：確認達發晶片，改用 RACE 協定
+- 0.2.3 回報：GLASS Core Pro 的 SDP 有 `00000000-0000-0000-0099-aabbccddeeff`（達發 SPP）與 `5052494d-2dab-0341-6972-6f6861424c45`（達發 BLE），無杰理服務；試開達發 SPP 為 **OK**。另有用途不明的 `0000ff01-…-00805f9b34ff`、`df21fe2c-…`。**晶片確認為達發。**
+- 0.3.0 移除杰理 SDK 相依（aar 檔仍留在 `app/libs/`，未打包），自行實作 RACE：`rcsp/RaceFrame.kt`（編碼／切包）、`rcsp/HeadphoneManager.kt`（RFCOMM 連線與指令）。
+- 協定依據（只參考文件，未搬程式）：vaaibhavsharma/BoatBar `docs/PROTOCOL.md`（MIT）、Wayn-Git/JBL-Headphones-Linux（MIT）、adriantung613/technics-az80-control。
+- 指令：讀 `0x0CD4` 左右、`0x0CD6` 電量、`0x0040` 充電盒、`0x0901` 模組 5 噪音／0 EQ、`0x0D00` 另一耳；寫只有 `0x0E06`（關閉 `00 0B`、降噪 `00 0A F 01`、通透 `00 0A F type`），並以 `0x0D01` 轉送另一耳。
+- **通透代碼不可猜**：BoatBar 記錄別款耳機送 5～7 會重開並嘯叫。App 改為讀到耳機自己回報 >4 的代碼才記住並使用。也不要寫噪音增益（`0F`），別款曾因此失去降噪。
+- EQ 暫時拿掉（`EqSlots.kt` 保留未使用）。已不需要定位權限。
+- 驗證：編譯通過、簽章相符；封包編碼與切包以公開文件的實際位元組比對全數相符。**尚未在 GLASS Core Pro 上驗證。**
