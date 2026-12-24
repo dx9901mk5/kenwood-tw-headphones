@@ -1,0 +1,39 @@
+# KENWOOD 耳機台版控制 App — 進度紀錄
+
+專案起於 2026-12-24。通用規範見上層 `..\CLAUDE.md`。範圍與原則見 `README.md`（**乾淨室、不含 OTA、不複製原廠素材**）。
+
+## 進度檔用法
+- 完成重大進度後寫回本檔，並更新 `..\_Claude同步\WORKSPACE_STATUS.md` 對應列。
+- 筆記放 `docs\notes\`；不寫入密碼、金鑰、token。
+
+## 2026-12-24 專案成立與初步分析（由 DX檔案管理器 對話交接）
+
+使用者需求：JVCKENWOOD 一年未開放台灣使用官方 App、且封鎖日本 VPN，台灣購買者無法設定耳機。需要一個自己的控制 App。
+
+### 原廠 App 盤點（唯讀分析，未修改原檔）
+- 檔案：`KENWOOD Headphones_1.0.1(14).apks`（雲端硬碟 `apk need\KENWOOD APP\`），分割安裝包。
+- package `com.jvckenwood.kenwoodheadphones`，versionName 1.0.1 / versionCode 14，minSdk 26、targetSdk 36。
+- 技術框架：**Flutter**（`libflutter.so`、`libapp.so`、`assets/flutter_assets/`）。
+- 晶片：**杰理 JieLi**。原生庫：`libjl_bluetooth.so`、`libjl_eq.so`、`libjl_enc.so`、`libjl_ota_auth.so`、`libjl_ota`、`libjlaudio.so`、`libbridgejkcpsaudio.so`、`libnative-anc*.so`（ANC）、`libnative-peq.so`（PEQ／參數式 EQ）、`libnative-ha.so`。
+- 保護：含 **pairip**（`com.pairip.licensecheck.*`、`com.pairip.application.Application`）＝ Google Play 授權檢查；`com.android.vending.CHECK_LICENSE`。→ 這是「裝了會鎖區／要求從 Play 取得」的來源之一。
+- 權限：BLUETOOTH / BLUETOOTH_ADMIN / BLUETOOTH_SCAN / BLUETOOTH_CONNECT、ACCESS_FINE/COARSE_LOCATION、RECORD_AUDIO、MODIFY_AUDIO_SETTINGS、POST_NOTIFICATIONS 等。
+
+### 關鍵結論
+- 原廠用杰理 SDK 走藍牙控制耳機。我們要做的是**自行側錄 BLE/SPP 封包、重建協定**，不碰原廠 .so 與韌體。
+- `libnative-peq.so` 顯示 EQ 是參數式（PEQ）。
+
+### 功能需求（使用者 2026-12-24 補充）
+- EQ 有「自訂」：約 **5 組自訂預設，可儲存、可改名**。這是要做到的重點之一。
+- 其餘：EQ 調整、ANC／環境音切換、電量、音效模式。
+
+### 待辦（新對話接手）
+1. 架設協定側錄環境（原廠 App 在手機實際操作，側錄與耳機之間的藍牙封包）。
+2. 解出：連線握手、讀電量、EQ 讀寫（含自訂預設的儲存與命名）、ANC 模式。
+3. 設計 App 架構（建議 Kotlin + Jetpack Compose，或與既有 DX 系列一致的工具鏈），三語資源（繁中／簡中／英文）。
+4. 逐步實作並以**使用者自己的耳機**實機驗證。
+5. 建 GitHub repo。
+
+### 硬性界線（重申）
+- 不做 OTA 韌體升級、不散佈原廠韌體、不繞原廠地區鎖、不複製原廠程式碼／庫／素材。
+- Android 建置與模擬器：依 `..\CLAUDE.md` 強制分工，先問該台 APP建制主管；5080 不開模擬器。
+- 實機操作手機用技能 `pc-assistant-phone-control`。

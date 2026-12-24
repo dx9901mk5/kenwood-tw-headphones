@@ -1,0 +1,21 @@
+# Android / Gradle
+.gradle/
+build/
+*/build/
+local.properties
+.kotlin/
+.cxx/
+captures/
+*.iml
+.idea/
+
+# 金鑰（絕不提交）
+*.jks
+*.keystore
+keystore.properties
+
+# 原廠分析用暫存（不得提交任何原廠韌體／素材／.so）
+vendor_analysis/
+*.apks
+*.apk
+*.so
