@@ -23,7 +23,7 @@
     <string name="grant_permission">授予權限</string>
     <string name="connected">已連線</string>
     <string name="connecting">連線中 %1$s…</string>
-    <string name="connect_failed">連線失敗。請改用另一種方式（BLE／SPP），或到設定關閉「裝置認證」後重開 App 再試。</string>
+    <string name="connect_failed">連線失敗。請到最下方按「偵測耳機並用 Gmail 回報」。</string>
     <string name="disconnect">中斷連線</string>
     <string name="refresh">重新讀取</string>
     <string name="cancel">取消</string>
@@ -64,7 +64,7 @@
     <string name="copy_log">複製紀錄</string>
     <string name="clear_log">清除</string>
     <string name="copied">已複製</string>
-    <string name="report_by_mail">用 Gmail 回報紀錄</string>
+    <string name="report_by_mail">偵測耳機並用 Gmail 回報</string>
     <string name="report_intro">請在這裡描述問題（按了什麼、發生什麼事）：</string>
     <string name="no_mail_app">找不到郵件 App，已改為複製紀錄</string>
     <string name="none_selected">尚未選擇耳機，請展開下方清單勾選</string>
@@ -73,4 +73,6 @@
     <string name="connect">連線</string>
     <string name="switch_to">切換</string>
     <string name="connect_method">連線方式</string>
+    <string name="probing">偵測中，約 15 秒…</string>
+    <string name="pick_first">請先在清單勾選你的耳機</string>
 </resources>

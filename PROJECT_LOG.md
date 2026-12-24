@@ -119,3 +119,10 @@
   - 型號設定檔裡明寫杰理的只有測試型號 `HA-JLAPP`、`AC897N_1`；GLASS Core（KH-CRZ90T）與 KH-CRZ100T 是另外的正式型號，支援 LDAC。
 - 結論：GLASS Core Pro **很可能是達發**，尚未由實機證實。證實方法：讀手機上該耳機的服務 UUID（`BluetoothDevice.getUuids()`／`fetchUuidsWithSdp()`），不需要先連上。
 - 影響：若是達發，杰理 SDK 對這支耳機完全無效，降噪／通透／EQ 要另做達發協定。不可搬用原廠 App 內的達發程式庫。
+
+## 2026-12-24 0.2.3：耳機晶片偵測版（使用者要求直接發正式 Release）
+- 新增 `rcsp/DeviceProbe.kt`：讀已快取與 SDP 查得的服務 UUID、掃 8 秒 BLE 廣播、試開已知 SPP 通道後立即關閉；不對耳機送指令。結果寫進診斷紀錄。
+- 回報按鈕改為「偵測耳機並用 Gmail 回報」：先偵測勾選的耳機（最多 3 支）再開 Gmail。
+- 判讀：出現 `<= Airoha SPP`／`Airoha BLE` 即達發；出現 `<= JieLi BLE` 即杰理。
+- 連線失敗提示不再建議關閉裝置認證；README 的晶片說明改為「確認中」。
+- 編譯通過、簽章相符；偵測流程尚未實機驗證。

@@ -23,7 +23,7 @@
     <string name="grant_permission">授予权限</string>
     <string name="connected">已连接</string>
     <string name="connecting">连接中 %1$s…</string>
-    <string name="connect_failed">连接失败。请改用另一种方式（BLE／SPP），或到设置关闭“设备认证”后重启 App 再试。</string>
+    <string name="connect_failed">连接失败。请到最下方点“检测耳机并用 Gmail 反馈”。</string>
     <string name="disconnect">断开连接</string>
     <string name="refresh">重新读取</string>
     <string name="cancel">取消</string>
@@ -64,7 +64,7 @@
     <string name="copy_log">复制记录</string>
     <string name="clear_log">清除</string>
     <string name="copied">已复制</string>
-    <string name="report_by_mail">用 Gmail 反馈记录</string>
+    <string name="report_by_mail">检测耳机并用 Gmail 反馈</string>
     <string name="report_intro">请在这里描述问题（按了什么、发生什么事）：</string>
     <string name="no_mail_app">找不到邮件 App，已改为复制记录</string>
     <string name="none_selected">尚未选择耳机，请展开下方列表勾选</string>
@@ -73,4 +73,6 @@
     <string name="connect">连接</string>
     <string name="switch_to">切换</string>
     <string name="connect_method">连接方式</string>
+    <string name="probing">检测中，约 15 秒…</string>
+    <string name="pick_first">请先在列表勾选你的耳机</string>
 </resources>

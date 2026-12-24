@@ -8,7 +8,7 @@
 ## 繁體中文
 
 ### 這是什麼
-一個獨立開發的藍牙耳機控制 App，針對使用者自己購買的 KENWOOD 耳機（杰理／JieLi 晶片），提供 EQ、降噪（ANC）、電量、音效模式等日常控制。**不是**原廠 App 的修改版或破解版。
+一個獨立開發的藍牙耳機控制 App，針對使用者自己購買的 KENWOOD 耳機（晶片廠商確認中），提供 EQ、降噪（ANC）、電量、音效模式等日常控制。**不是**原廠 App 的修改版或破解版。
 
 ### 做法原則（不可違反）
 1. **乾淨室實作**：所有藍牙指令協定一律自行側錄、分析、重寫。**禁止**把原廠 App 的原生函式庫（`libjl_*.so`）、資源、圖示或任何受著作權保護的素材搬進本專案。
@@ -37,7 +37,7 @@
 ## 简体中文
 
 ### 这是什么
-一个独立开发的蓝牙耳机控制 App，针对用户自己购买的 KENWOOD 耳机（杰理芯片），提供 EQ、降噪（ANC）、电量、音效模式等日常控制。**不是**原厂 App 的修改版或破解版。
+一个独立开发的蓝牙耳机控制 App，针对用户自己购买的 KENWOOD 耳机（芯片厂商确认中），提供 EQ、降噪（ANC）、电量、音效模式等日常控制。**不是**原厂 App 的修改版或破解版。
 
 ### 原则（不可违反）
 1. **净室实现**：所有蓝牙指令协议一律自行抓包、分析、重写。**禁止**把原厂 App 的原生库（`libjl_*.so`）、资源、图标或任何受版权保护的素材放入本项目。
@@ -55,7 +55,7 @@
 ## English
 
 ### What this is
-An independently developed Bluetooth headphone controller app for KENWOOD headphones (JieLi chipset) that the user **personally owns**, providing day-to-day control such as EQ, ANC, battery level, and sound modes. This is **not** a modified or cracked build of the official app.
+An independently developed Bluetooth headphone controller app for KENWOOD headphones (chipset being confirmed) that the user **personally owns**, providing day-to-day control such as EQ, ANC, battery level, and sound modes. This is **not** a modified or cracked build of the official app.
 
 ### Principles (must not be violated)
 1. **Clean-room implementation.** All Bluetooth command protocols are captured, analyzed, and re-implemented from scratch. The official app's native libraries (`libjl_*.so`), resources, icons, or any copyrighted assets **must not** be copied into this project.

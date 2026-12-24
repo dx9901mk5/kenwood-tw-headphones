@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.dx9901mk5.twsheadphones.rcsp.DeviceProbe
 import com.dx9901mk5.twsheadphones.rcsp.EqSlot
 import com.dx9901mk5.twsheadphones.rcsp.EqSlots
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneManager
@@ -642,10 +643,13 @@ private fun DiagnosticsCard() {
     val copiedText = stringResource(R.string.copied)
     val introText = stringResource(R.string.report_intro)
     val noMailText = stringResource(R.string.no_mail_app)
+    val pickFirstText = stringResource(R.string.pick_first)
+    val scope = rememberCoroutineScope()
+    var probing by remember { mutableStateOf(false) }
 
     fun copyReport() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("log", LogReporter.buildReport(context, hp, lines)))
+        cm.setPrimaryClip(ClipData.newPlainText("log", LogReporter.buildReport(context, HeadphoneManager.state.value, HeadphoneManager.log.value)))
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -655,13 +659,38 @@ private fun DiagnosticsCard() {
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = {
-                    if (!LogReporter.sendByEmail(context, introText, hp, lines)) {
-                        copyReport()
-                        Toast.makeText(context, noMailText, Toast.LENGTH_LONG).show()
+                    val targets = SavedDevices.load(context)
+                    if (targets.isEmpty()) {
+                        Toast.makeText(context, pickFirstText, Toast.LENGTH_LONG).show()
+                    } else {
+                        scope.launch {
+                            probing = true
+                            try {
+                                // 停掉進行中的連線嘗試，避免干擾偵測
+                                if (hp.link == LinkState.CONNECTING) HeadphoneManager.disconnect()
+                                DeviceProbe.run(context, targets)
+                            } finally {
+                                probing = false
+                            }
+                            val sent = LogReporter.sendByEmail(
+                                context, introText, HeadphoneManager.state.value, HeadphoneManager.log.value
+                            )
+                            if (!sent) {
+                                copyReport()
+                                Toast.makeText(context, noMailText, Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
                 },
+                enabled = !probing,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.report_by_mail)) }
+            ) {
+                if (probing) {
+                    CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(if (probing) R.string.probing else R.string.report_by_mail))
+            }
             Spacer(Modifier.height(4.dp))
             Row {
                 OutlinedButton(onClick = {

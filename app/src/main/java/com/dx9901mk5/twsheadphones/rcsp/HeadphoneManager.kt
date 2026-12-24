@@ -308,6 +308,9 @@ object HeadphoneManager {
         })
     }
 
+    /** 供其他元件（例如晶片偵測）寫入同一份診斷紀錄。 */
+    fun note(msg: String) = log(msg)
+
     fun clearLog() {
         _log.value = emptyList()
     }

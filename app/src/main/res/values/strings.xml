@@ -23,7 +23,7 @@
     <string name="grant_permission">Grant permission</string>
     <string name="connected">Connected</string>
     <string name="connecting">Connecting %1$s…</string>
-    <string name="connect_failed">Connection failed. Try the other method (BLE / SPP), or turn off device authentication in Settings and restart the app.</string>
+    <string name="connect_failed">Connection failed. Please tap “Detect headphones and report via Gmail” at the bottom.</string>
     <string name="disconnect">Disconnect</string>
     <string name="refresh">Refresh</string>
     <string name="cancel">Cancel</string>
@@ -64,7 +64,7 @@
     <string name="copy_log">Copy log</string>
     <string name="clear_log">Clear</string>
     <string name="copied">Copied</string>
-    <string name="report_by_mail">Report log via Gmail</string>
+    <string name="report_by_mail">Detect headphones and report via Gmail</string>
     <string name="report_intro">Please describe the problem here (what you tapped, what happened):</string>
     <string name="no_mail_app">No mail app found. The log was copied instead.</string>
     <string name="none_selected">No headphones selected. Open the list below and tick yours.</string>
@@ -73,4 +73,6 @@
     <string name="connect">Connect</string>
     <string name="switch_to">Switch</string>
     <string name="connect_method">Method</string>
+    <string name="probing">Detecting, about 15 seconds…</string>
+    <string name="pick_first">Tick your headphones in the list first</string>
 </resources>
