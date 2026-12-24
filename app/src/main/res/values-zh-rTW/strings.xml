@@ -39,7 +39,7 @@
     <string name="clear_log">清除</string>
     <string name="copied">已複製</string>
     <string name="report_by_mail">偵測耳機並用 Gmail 回報</string>
-    <string name="report_intro">請在這裡描述問題（按了什麼、發生什麼事）：</string>
+    <string name="report_intro">請填寫（有／沒有）：\n1. 按「降噪」有沒有變安靜：\n2. 兩耳是不是都有變：\n3. 點右耳切到通透後，App 的「通透」能不能用：\n4. 音效 1～5 聽起來像哪一種：\n5. 其他問題：</string>
     <string name="no_mail_app">找不到郵件 App，已改為複製紀錄</string>
     <string name="none_selected">尚未選擇耳機，請展開下方清單勾選</string>
     <string name="expand_list">選擇耳機（展開藍牙清單）</string>
@@ -49,7 +49,9 @@
     <string name="probing">偵測中，約 15 秒…</string>
     <string name="pick_first">請先在清單勾選你的耳機</string>
     <string name="battery_two">耳機 %1$s / %2$s　充電盒 %3$s</string>
-    <string name="learn_transparent">啟用通透：請先在耳機上用觸控切到通透一次，App 會自動記住，之後就能在這裡切換。</string>
+    <string name="learn_transparent">啟用通透：請在耳機上切到通透一次（預設是點一下右耳，每點一下換一種模式，每種停 3 秒）。App 會自動記住，之後就能在這裡切換。</string>
     <string name="raw_code">耳機回報的模式代碼：%1$s</string>
-    <string name="eq_later">等化器尚未支援</string>
+    <string name="transparent_ready">已記住這支耳機的通透模式</string>
+    <string name="sound_mode">內建音效</string>
+    <string name="sound_mode_note">耳機內建 5 種音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，編號對應哪一種仍在確認。自訂等化器尚未支援。</string>
 </resources>

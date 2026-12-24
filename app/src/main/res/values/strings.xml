@@ -39,7 +39,7 @@
     <string name="clear_log">Clear</string>
     <string name="copied">Copied</string>
     <string name="report_by_mail">Detect headphones and report via Gmail</string>
-    <string name="report_intro">Please describe the problem here (what you tapped, what happened):</string>
+    <string name="report_intro">Please fill in (yes/no):\n1. Did Noise cancelling get quieter:\n2. Did both buds change:\n3. After switching to transparency on the right bud, does Transparency work in the app:\n4. What do sounds 1 to 5 sound like:\n5. Other problems:</string>
     <string name="no_mail_app">No mail app found. The log was copied instead.</string>
     <string name="none_selected">No headphones selected. Open the list below and tick yours.</string>
     <string name="expand_list">Choose headphones</string>
@@ -49,7 +49,9 @@
     <string name="probing">Detecting, about 15 seconds…</string>
     <string name="pick_first">Tick your headphones in the list first</string>
     <string name="battery_two">Buds %1$s / %2$s   Case %3$s</string>
-    <string name="learn_transparent">To enable Transparency: switch to transparency once on the headphones themselves. The app will remember it.</string>
+    <string name="learn_transparent">To enable Transparency: switch to it once on the headphones (by default, tap the right bud; each tap changes the mode; stay 3 seconds on each). The app will remember it.</string>
     <string name="raw_code">Mode code reported by headphones: %1$s</string>
-    <string name="eq_later">Equalizer is not available yet</string>
+    <string name="transparent_ready">Transparency mode of these headphones is remembered</string>
+    <string name="sound_mode">Built-in sound modes</string>
+    <string name="sound_mode_note">The headphones have 5 built-in sounds: FLAT, BASS, CLEAR, DYNAMIC, VOCAL. Which number is which is still being confirmed. Custom EQ is not available yet.</string>
 </resources>

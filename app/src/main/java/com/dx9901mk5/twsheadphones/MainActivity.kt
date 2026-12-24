@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -139,8 +140,8 @@ private fun MainScreen() {
         if (hp.link == LinkState.CONNECTED) {
             Spacer(Modifier.height(16.dp))
             NoiseModeCard(hp)
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.eq_later), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(16.dp))
+            SoundModeCard(hp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -300,7 +301,32 @@ private fun batteryText(hp: HeadphoneState): String {
 }
 
 @Composable
+private fun SoundModeCard(hp: HeadphoneState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.sound_mode), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val pad = PaddingValues(0.dp)
+                (1..5).forEach { i ->
+                    val onClick: () -> Unit = { HeadphoneManager.setEqPreset(i) }
+                    if (hp.eqPreset == i) {
+                        Button(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
+                    } else {
+                        OutlinedButton(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.sound_mode_note), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
 private fun NoiseModeCard(hp: HeadphoneState) {
+    val context = LocalContext.current
+    val learnText = stringResource(R.string.learn_transparent)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.noise_mode), style = MaterialTheme.typography.titleMedium)
@@ -312,13 +338,16 @@ private fun NoiseModeCard(hp: HeadphoneState) {
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 modes.forEach { (mode, label) ->
-                    val onClick: () -> Unit = { HeadphoneManager.setMode(mode) }
-                    // 通透代碼要先從耳機學到才能使用
-                    val enabled = mode != NoiseMode.TRANSPARENT || hp.transparentFilter != null
+                    val onClick: () -> Unit = {
+                        // 通透代碼要先從耳機學到；還沒學到時改為提示做法
+                        if (!HeadphoneManager.setMode(mode) && mode == NoiseMode.TRANSPARENT) {
+                            Toast.makeText(context, learnText, Toast.LENGTH_LONG).show()
+                        }
+                    }
                     if (hp.mode == mode) {
                         Button(onClick = onClick, modifier = Modifier.weight(1f)) { Text(stringResource(label)) }
                     } else {
-                        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) {
                             Text(stringResource(label))
                         }
                     }
@@ -326,10 +355,12 @@ private fun NoiseModeCard(hp: HeadphoneState) {
             }
             Spacer(Modifier.height(6.dp))
             if (hp.transparentFilter == null) {
-                Text(stringResource(R.string.learn_transparent), style = MaterialTheme.typography.bodyMedium)
+                Text(learnText, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(stringResource(R.string.transparent_ready), style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                stringResource(R.string.raw_code, hp.filter?.toString() ?: "--"),
+                stringResource(R.string.raw_code, hp.filter?.let { "$it / ${hp.noiseType}" } ?: "--"),
                 style = MaterialTheme.typography.bodySmall
             )
         }

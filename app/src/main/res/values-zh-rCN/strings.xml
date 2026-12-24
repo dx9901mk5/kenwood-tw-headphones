@@ -39,7 +39,7 @@
     <string name="clear_log">清除</string>
     <string name="copied">已复制</string>
     <string name="report_by_mail">检测耳机并用 Gmail 反馈</string>
-    <string name="report_intro">请在这里描述问题（按了什么、发生什么事）：</string>
+    <string name="report_intro">请填写（有／没有）：\n1. 按「降噪」有没有变安静：\n2. 两耳是不是都有变：\n3. 点右耳切到通透后，App 的「通透」能不能用：\n4. 音效 1～5 听起来像哪一种：\n5. 其他问题：</string>
     <string name="no_mail_app">找不到邮件 App，已改为复制记录</string>
     <string name="none_selected">尚未选择耳机，请展开下方列表勾选</string>
     <string name="expand_list">选择耳机（展开蓝牙列表）</string>
@@ -49,7 +49,9 @@
     <string name="probing">检测中，约 15 秒…</string>
     <string name="pick_first">请先在列表勾选你的耳机</string>
     <string name="battery_two">耳机 %1$s / %2$s　充电盒 %3$s</string>
-    <string name="learn_transparent">启用通透：请先在耳机上用触控切到通透一次，App 会自动记住，之后就能在这里切换。</string>
+    <string name="learn_transparent">启用通透：请在耳机上切到通透一次（默认是点一下右耳，每点一下换一种模式，每种停 3 秒）。App 会自动记住，之后就能在这里切换。</string>
     <string name="raw_code">耳机上报的模式代码：%1$s</string>
-    <string name="eq_later">均衡器尚未支持</string>
+    <string name="transparent_ready">已记住这副耳机的通透模式</string>
+    <string name="sound_mode">内置音效</string>
+    <string name="sound_mode_note">耳机内置 5 种音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，编号对应哪一种仍在确认。自定义均衡器尚未支持。</string>
 </resources>

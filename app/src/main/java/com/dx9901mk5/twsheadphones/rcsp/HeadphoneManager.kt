@@ -47,19 +47,28 @@ data class HeadphoneState(
     val battery: Battery = Battery(),
     /** 耳機回報的原始噪音模式代碼；null 表示尚未讀到。 */
     val filter: Int? = null,
+    /** 耳機回報的噪音類型（達發定義：1 前饋、4 通透、5 全自適應降噪…）；-1 表示沒有回報。 */
+    val noiseType: Int = -1,
     /** 從耳機學到的通透代碼；null 表示還沒學到，此時不會送出通透指令。 */
     val transparentFilter: Int? = null,
+    /** 與通透代碼一起學到的類型；-1 表示未知。 */
+    val transparentType: Int = -1,
     val eqPreset: Int? = null,
     val lastError: String? = null,
 ) {
     val mode: NoiseMode?
-        get() = when (filter) {
-            null -> null
-            0 -> NoiseMode.OFF
-            in 1..4 -> NoiseMode.ANC
-            else -> NoiseMode.TRANSPARENT
+        get() = when {
+            filter == null -> null
+            filter == 0 -> NoiseMode.OFF
+            isTransparent(filter, noiseType) -> NoiseMode.TRANSPARENT
+            else -> NoiseMode.ANC
         }
 }
+
+/** 達發的通透類型：4 通透、6 混合、7 反饋、8 自適應、9 鮮明。 */
+private val TRANSPARENT_TYPES = setOf(4, 6, 7, 8, 9)
+
+private fun isTransparent(filter: Int, type: Int) = filter > 4 || (filter > 0 && type in TRANSPARENT_TYPES)
 
 /**
  * 透過經典藍牙 RFCOMM 以達發 RACE 協定控制耳機：電量、降噪／通透／關閉。
@@ -72,6 +81,7 @@ object HeadphoneManager {
 
     private const val ID_CASE_BATTERY = 0x0040
     private const val ID_STATUS = 0x0901
+    private const val ID_SELECT = 0x0900
     private const val ID_AGENT_SIDE = 0x0CD4
     private const val ID_BATTERY = 0x0CD6
     private const val ID_RELAY_LIST = 0x0D00
@@ -80,6 +90,11 @@ object HeadphoneManager {
     private const val MODULE_EQ = 0
     private const val MODULE_ANC = 5
     private const val PREF = "noise_filters"
+    private const val TYPE_SUFFIX = "#type"
+
+    /** GLASS Core Pro 原廠的降噪為代碼 1、類型 5（全自適應）；其他類型會降低效果，只在被拒絕時備用。 */
+    private const val ANC_FILTER = 1
+    private val ANC_TYPES = listOf(0x05, 0x01)
 
     private val _state = MutableStateFlow(HeadphoneState())
     val state: StateFlow<HeadphoneState> = _state
@@ -95,9 +110,8 @@ object HeadphoneManager {
     private class Session(val target: SavedDevice) {
         @Volatile var socket: BluetoothSocket? = null
         @Volatile var partnerId: Int? = null
-        @Volatile var ancFilter = 1
         @Volatile var lastStatus: String? = null
-        /** 尚可嘗試的通透 type 位元組；耳機拒絕時換下一個。 */
+        /** 尚可嘗試的 type 位元組；耳機拒絕時換下一個。 */
         @Volatile var pendingTypes: List<Int> = emptyList()
         @Volatile var pendingFilter = 0
         var job: Job? = null
@@ -148,7 +162,8 @@ object HeadphoneManager {
                 deviceName = target.name,
                 deviceAddress = target.address,
                 found = it.found,
-                transparentFilter = loadTransparent(target.address),
+                transparentFilter = loadPref(target.address, 1),
+                transparentType = loadPref(target.address + TYPE_SUFFIX, 0) ?: -1,
             )
         }
         log("connect ${target.name} [${target.address}]")
@@ -182,7 +197,8 @@ object HeadphoneManager {
                 readAll(s)
                 // 使用者在耳機上觸控切換時，部分機型不會主動通知，所以定時讀取模式
                 while (isActive && session === s) {
-                    delay(3_000)
+                    // 等待使用者用觸控切到通透時讀快一點，才不會漏掉
+                    delay(if (_state.value.transparentFilter == null) 1_000 else 3_000)
                     send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0), quiet = true)
                 }
             }
@@ -289,19 +305,32 @@ object HeadphoneManager {
                 s.pendingTypes = emptyList()
                 sendNoise(s, 0x00, 0x0B)
             }
-            NoiseMode.ANC -> {
-                s.pendingTypes = emptyList()
-                sendNoise(s, 0x00, 0x0A, s.ancFilter, 0x01)
-            }
+            NoiseMode.ANC -> setFilter(s, ANC_FILTER, ANC_TYPES)
             NoiseMode.TRANSPARENT -> {
                 val f = _state.value.transparentFilter ?: return false
-                val types = if (f in 5..7) listOf(0x01, 0x04) else listOf(0x04, 0x00, 0x01)
-                s.pendingFilter = f
-                s.pendingTypes = types.drop(1)
-                sendNoise(s, 0x00, 0x0A, f, types.first())
+                val learned = _state.value.transparentType
+                // 耳機自己回報過類型就只用那一個；沒有回報類型的機型才逐一嘗試
+                setFilter(s, f, if (learned >= 0) listOf(learned) else listOf(0x04, 0x00, 0x01))
             }
         }
         return true
+    }
+
+    private fun setFilter(s: Session, filter: Int, types: List<Int>) {
+        s.pendingFilter = filter
+        s.pendingTypes = types.drop(1)
+        sendNoise(s, 0x00, 0x0A, filter, types.first())
+    }
+
+    /** 切換耳機內建音效；只選擇編號，不寫入等化器內容。 */
+    fun setEqPreset(index: Int) {
+        val s = session ?: return
+        if (_state.value.link != LinkState.CONNECTED) return
+        scope.launch {
+            send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, index))
+            delay(400)
+            send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+        }
     }
 
     /** 噪音指令只影響收到的那一耳，所以也轉送給另一耳，最後讀回確認。 */
@@ -346,9 +375,14 @@ object HeadphoneManager {
 
             ID_STATUS -> if (f.u8(1) == 0 && f.u8(2) == 0 && f.u8(3) >= 0) {
                 when (f.u8(0)) {
-                    MODULE_ANC -> onFilter(s, f.u8(3))
+                    MODULE_ANC -> onFilter(s, f.u8(3), f.u8(6))
                     MODULE_EQ -> _state.update { it.copy(eqPreset = f.u8(3)) }
                 }
+            }
+
+            ID_SELECT -> if (f.type == RaceFrame.RSP && f.u8(0) == MODULE_EQ) {
+                val st = f.u8(2)
+                _state.update { it.copy(lastError = if (st > 0) "eq status=%02X".format(st) else null) }
             }
 
             ID_ANC -> if (f.type == RaceFrame.RSP) onNoiseReply(s, f)
@@ -389,18 +423,25 @@ object HeadphoneManager {
         }
     }
 
-    private fun onFilter(s: Session, filter: Int) {
-        if (filter in 1..4) s.ancFilter = filter
-        if (filter > 4 && _state.value.transparentFilter != filter) {
-            log("learned transparency filter=$filter")
-            appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-                ?.edit()?.putInt(s.target.address, filter)?.apply()
+    private fun onFilter(s: Session, filter: Int, type: Int) {
+        val transparent = isTransparent(filter, type)
+        val now = _state.value
+        if (transparent && (now.transparentFilter != filter || now.transparentType != type)) {
+            log("learned transparency filter=$filter type=$type")
+            appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.edit()
+                ?.putInt(s.target.address, filter)
+                ?.putInt(s.target.address + TYPE_SUFFIX, type)
+                ?.apply()
         }
         _state.update {
-            it.copy(filter = filter, transparentFilter = if (filter > 4) filter else it.transparentFilter)
+            if (transparent) {
+                it.copy(filter = filter, noiseType = type, transparentFilter = filter, transparentType = type)
+            } else {
+                it.copy(filter = filter, noiseType = type)
+            }
         }
     }
 
-    private fun loadTransparent(address: String): Int? =
-        appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.getInt(address, -1)?.takeIf { it > 4 }
+    private fun loadPref(key: String, min: Int): Int? =
+        appContext?.getSharedPreferences(PREF, Context.MODE_PRIVATE)?.getInt(key, -1)?.takeIf { it >= min }
 }

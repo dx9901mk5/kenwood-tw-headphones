@@ -54,7 +54,8 @@ object LogReporter {
             appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine("Headphone: ${state.deviceName.ifEmpty { "-" }}  link=${state.link}")
             appendLine("Battery: ${state.battery}")
-            appendLine("Noise: filter=${state.filter} transparent=${state.transparentFilter}")
+            appendLine("Noise: filter=${state.filter} type=${state.noiseType} " +
+                "transparent=${state.transparentFilter}/${state.transparentType}")
             appendLine("EQ preset: ${state.eqPreset}")
             appendLine("Last error: ${state.lastError ?: "-"}")
             appendLine()
