@@ -388,14 +388,35 @@ object HeadphoneManager {
 
     private suspend fun sendCustomEq(s: Session, slot: Int, gains: List<Int>) = s.eqLock.withLock {
         val base = withTimeoutOrNull(15_000) { s.tuning.await() }
-        val reply = CompletableDeferred<RaceFrame>()
-        s.eqReply = reply
-        log("custom EQ ${slot + 1}: $gains base=${base != null}")
-        send(s, RaceFrame(RaceFrame.CMD, ID_LIVE_EQ, Peq.payload(gains, base)))
-        val status = withTimeoutOrNull(3_000) { reply.await() }?.u8(0)
-        s.eqReply = null
-        if (session !== s) return@withLock
-        if (status == 0) {
+        // 達發 V3 晶片（AB1585 等，有 0xE402 原廠曲線）0x0E03 第一個位元組用 0x01；若被拒才退回 0x00
+        val leads = if (base != null) listOf(0x01, 0x00) else listOf(0x00, 0x01)
+        var status: Int? = null
+        var sentFrame: RaceFrame? = null
+        var usedLead = leads.first()
+        for (lead in leads) {
+            val reply = CompletableDeferred<RaceFrame>()
+            s.eqReply = reply
+            usedLead = lead
+            val frame = RaceFrame(RaceFrame.CMD, ID_LIVE_EQ, Peq.payload(gains, base, lead))
+            log("custom EQ ${slot + 1}: $gains base=${base != null} lead=%02X".format(lead))
+            send(s, frame)
+            status = withTimeoutOrNull(3_000) { reply.await() }?.u8(0)
+            s.eqReply = null
+            if (session !== s) return@withLock
+            if (status == 0) {
+                sentFrame = frame
+                break
+            }
+            log("custom EQ lead=%02X rejected: status=$status".format(lead))
+            if (status == null) break // 逾時不重複送
+        }
+        if (status == 0 && sentFrame != null) {
+            // 同步透過 0x0D01 轉送另一耳（partner），確保雙耳一致生效
+            s.partnerId?.let { pid ->
+                delay(150)
+                log("custom EQ relay -> partner=%02X lead=%02X".format(pid, usedLead))
+                send(s, relay(pid, sentFrame))
+            }
             _state.update { it.copy(customEq = slot, lastError = null) }
             prefs()?.edit()?.putInt(s.target.address + EQ_SUFFIX, slot)?.apply()
         } else {

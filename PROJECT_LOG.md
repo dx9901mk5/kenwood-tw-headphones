@@ -6,20 +6,20 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.2.0（versionCode 11）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發晶片，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.2.1（versionCode 12）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
 | 連線、左右耳電量、降噪／通透／關閉、內建音效 1～4 | 耳機已接受並讀回；**實際聽感沒有人回報過** |
-| 內建音效 5、編號與名稱（FLAT／BASS／CLEAR／DYNAMIC／VOCAL）的對應 | 未確認 |
-| 自訂 EQ（五組、10 段） | 只通過電腦端驗證，**未上機** |
-| 藍牙編碼（LDAC／AAC／SBC）顯示與免 Shizuku 切換（CDM） | 1.2.0 新增，**未實機驗證** |
-| 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 回報可用；新設定頁、深色畫面與完整更新流程未實機確認 |
+| 內建音效 5、編號與名稱（FLAT／BASS／CLEAR／DYNAMIC／VOCAL）的對應 | 未確認（`0xE402` 已讀出 8 組：`E410`～`E414` 內建 5 組＋`E42D`～`E42F` 原廠自訂 3 組，皆含 44.1k/48k/88.2k/96k） |
+| 藍牙編碼（LDAC／AAC／SBC）顯示與免 Shizuku 切換（CDM） | **實機已確認可讀**：`LDAC 96 kHz 32-bit (cdm=true, options=LDAC/SBC/AAC)`；實際切換待測 |
+| 自訂 EQ（五組、10 段） | 1.2.0 實機送 `lead=0x00` 雖回 `00` 但無效；1.2.1 改對 V3 晶片送 `lead=0x01` 並轉送另一耳（`0x0D01`），**待實機重測** |
+| 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 回報可用；1.2.1 新增 `AudioEqProbe` 一次性偵測系統軟體 EQ 與編碼狀態寫入回報表頭 |
 | 充電盒電量 | 耳機沒有回應 |
 
 **下一步**
 1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，讀紀錄、修正、發下一版並給連結。
-2. 1.1.0 / 1.2.0 回報的判讀：`chip:`、`sound list:`、`sound N [E4xx]:` 有內容＝讀得到原廠音色；`< 5B 0E03 [00]`＝接受自訂 EQ；`custom EQ failed: status=01` 或 `no reply` 時，先試把內容第一個位元組改成 `01`。`00FF 03 13 x` 與緊接的 `0901 00 00 idx` 可對出音效名稱與編號；`codec read:` / `codec set:` / `cdm:` 可確認免 Shizuku 編碼切換結果。
+2. 1.2.1 回報的判讀：確認 `lead=01` 與 `custom EQ relay -> partner=` 的回覆狀態與實際聽感；若 `lead=01` 仍無效，可依 `SysEQ:` 摘要決定是否加入手機端 `DynamicsProcessing` 軟體 EQ 引擎。
 3. 風聲消除（代碼未知，不可猜）等其他細節待實機資料確認。
 
 **發版流程（使用者要求一律發正式版並給連結）**
@@ -203,3 +203,13 @@
 - 整理 `MainActivity.kt` 為底部雙分頁（控制／設定），設定頁依原廠風格分為一般與更新、外觀主題、診斷與回報（即時紀錄預設收合）、關於本 App，三語字串同步補齊。
 - 經使用者同意，將未使用的 `app/libs/`（杰理 `.aar` 與授權文字檔）移至 Windows 資源回收桶。
 - versionCode 11，`:app:assembleRelease` 通過（47 秒，Sdk1），`KenwoodTW-v1.2.0-release.apk` 約 12.9 MB，固定簽章 SHA-256 `f877ca62…0590` 相符。**新功能皆尚未實機驗證。**
+
+## 2026-12-27 第五份實機回報（1.2.0）與 1.2.1：修正達發 AB1585 0x0E03 `lead=0x01` 與另一耳轉送、整合一次性偵測
+- 回報（OPPO CPH2841，Android 17，GLASS Core Pro）：
+  - **CDM 免 Shizuku 編碼讀取成功**：`LDAC 96 kHz 32-bit (cdm=true, options=LDAC/SBC/AAC)`。
+  - **晶片與原廠調音讀回成功**：`AB1585_Earbuds`，`0xE402` 讀出 8 組音效（`E410`～`E414` 內建 5 組＋`E42D`～`E42F` 原廠自訂 3 組，皆含 rates `[1, 2, 5, 6]`＝44.1k/48k/88.2k/96k；第 1、2 組含 phase 0 與 phase 1）。降噪（`1/5`）與通透（`5/6`）雙耳皆成功。
+  - **自訂 EQ 無效**：`0x0E03` 全部回 `< 5B 0E03 [00]` 但測試者聽不到任何變化。對照達發 V3 協定文件（`AB1568_V3` / `AB1585`），V3 架構的 `0x0E03` 第一個位元組 `lead` 應為 **`0x01`**（舊版 AB155x 才是 `0x00`），且先前未透過 `0x0D01` 轉送另一耳。
+- **1.2.1 修正**：
+  - `Peq.kt` / `HeadphoneManager.kt`：對讀到原廠 `0xE402` 曲線的 V3 晶片改優先送 `lead = 0x01`（被拒才退回 `0x00`），並在收到 `00` 後透過 `0x0D01` 同步轉送另一耳（partner）。
+  - 新增 `codec/AudioEqProbe.kt` 並整合至 `LogReporter.kt` 與回報按鈕：按回報時一次性唯讀偵測藍牙編碼／CDM 狀態與 Android 系統端軟體 EQ（`DynamicsProcessing`／`Equalizer`／`BassBoost`／`Virtualizer`／`LoudnessEnhancer` 與 OEM 音效清單），寫入回報表頭 `Codec:` 與 `SysEQ:`。
+- versionCode 12，`:app:assembleRelease` 通過（43 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**

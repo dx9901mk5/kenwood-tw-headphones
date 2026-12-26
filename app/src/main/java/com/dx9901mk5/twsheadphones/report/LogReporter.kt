@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.dx9901mk5.twsheadphones.BuildConfig
+import com.dx9901mk5.twsheadphones.codec.AudioEqProbe
 import com.dx9901mk5.twsheadphones.rcsp.HeadphoneState
 import java.io.File
 import java.util.Date
@@ -57,6 +58,8 @@ object LogReporter {
             appendLine("Noise: filter=${state.filter} type=${state.noiseType} " +
                 "transparent=${state.transparentFilter}/${state.transparentType}")
             appendLine("EQ preset: ${state.eqPreset} custom=${state.customEq} tuning=${state.hasTuning}")
+            appendLine("Codec: ${AudioEqProbe.lastCodecSummary}")
+            appendLine("SysEQ: ${AudioEqProbe.lastSysEqSummary}")
             appendLine("Last error: ${state.lastError ?: "-"}")
             appendLine()
             appendLine("---- log ----")

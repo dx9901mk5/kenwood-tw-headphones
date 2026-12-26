@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.dx9901mk5.twsheadphones.codec.AudioEqProbe
 import com.dx9901mk5.twsheadphones.codec.CdmHelper
 import com.dx9901mk5.twsheadphones.codec.CodecChoice
 import com.dx9901mk5.twsheadphones.codec.CodecController
@@ -892,6 +893,9 @@ private fun DiagnosticsCard() {
                         scope.launch {
                             probing = true
                             try {
+                                // 一次性偵測：藍牙編碼 / CDM 狀態 + Android 系統軟體 EQ 能力（唯讀不影響音訊）
+                                val addr = hp.deviceAddress.ifBlank { targets.firstOrNull()?.address }
+                                AudioEqProbe.run(context, addr)
                                 // 停掉進行中的連線嘗試，避免干擾偵測
                                 if (hp.link == LinkState.CONNECTING) HeadphoneManager.disconnect()
                                 // 已連上就直接回報，偵測會搶用同一個控制通道

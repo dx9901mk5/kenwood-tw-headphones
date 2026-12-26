@@ -136,8 +136,8 @@ object Peq {
 
     // ---- 產生 ----
 
-    /** 產生 0x0E03 的內容。[base] 為原廠曲線；null 表示讀不到，此時只套用使用者調整。 */
-    fun payload(gains: List<Int>, base: Curve?): ByteArray {
+    /** 產生 0x0E03 的內容。[base] 為原廠曲線；null 表示讀不到，此時只套用使用者調整。[lead] 在 V3 晶片（AB1568_V3/AB1585）為 0x01，舊版為 0x00。 */
+    fun payload(gains: List<Int>, base: Curve?, lead: Int = 0x01): ByteArray {
         val user = FREQS.indices.mapNotNull { i ->
             val g = (gains.getOrNull(i) ?: 0).coerceIn(-MAX_GAIN, MAX_GAIN)
             if (g == 0) null else Band(FREQS[i].toDouble(), g.toDouble(), USER_Q)
@@ -185,11 +185,12 @@ object Peq {
             out += words
         }
         val bytes = ByteArray(1 + out.size * 2)
+        bytes[0] = lead.toByte()
         out.forEachIndexed { i, v ->
             bytes[1 + i * 2] = v.toByte()
             bytes[2 + i * 2] = (v shr 8).toByte()
         }
-        return bytes // 第一個位元組 0 代表藍牙音樂
+        return bytes
     }
 
     private fun peakDb(f: Filter, fs: Double) = fine.maxOf { if (it < fs / 2) f.db(it, fs) else -200.0 }
