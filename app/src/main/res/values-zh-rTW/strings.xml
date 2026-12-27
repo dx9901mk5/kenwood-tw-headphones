@@ -91,4 +91,35 @@
     <string name="settings_about_desc">獨立互通實作（達發 RACE 協定）。不含 OTA 韌體升級；自訂 EQ 僅在連線期間生效，不改寫耳機儲存區。</string>
     <string name="show_log">展開即時紀錄</string>
     <string name="hide_log">收合即時紀錄</string>
+
+    <string name="tuning_open_btn">個人化音頻測試（聽力／A/B 盲測）</string>
+    <string name="tuning_title">個人化音頻測試</string>
+    <string name="tuning_choose_desc">選擇一種方式建立專屬於你的 10 段 EQ，測完可直接存入自訂組別並疊加在內建音效上。</string>
+    <string name="tuning_mode_hearing">純音聽閾測試</string>
+    <string name="tuning_mode_hearing_desc">依序播放 8 個頻段由極小聲漸強的純音，一聽到就按，自動補償耳朵較不敏感的頻段（建議安靜環境）。</string>
+    <string name="tuning_start_hearing">開始純音測試</string>
+    <string name="tuning_mode_ab">音樂 A/B 盲測</string>
+    <string name="tuning_mode_ab_desc">一邊播放你常聽的音樂，每輪即時切換 A 與 B 選出較好聽的版本，5 輪收斂出專屬音色。</string>
+    <string name="tuning_start_ab">開始 A/B 盲測</string>
+    <string name="tuning_step_progress">進度 %1$d / %2$d</string>
+    <string name="tuning_hearing_freq">目前頻率：%1$s</string>
+    <string name="tuning_hearing_prep">請戴好雙耳、將手機媒體音量調至平常約 50%，並保持環境安靜，準備好後點下方開始播放。</string>
+    <string name="tuning_play_tone">開始播放純音</string>
+    <string name="tuning_hearing_level">目前音量：%1$d dB（由小漸強，已設安全上限）</string>
+    <string name="tuning_hearing_tip">只要剛聽到輕微的「嗶、嗶」聲，立刻按「我聽到了」。</string>
+    <string name="tuning_heard_it">我聽到了！</string>
+    <string name="tuning_skip_band">聽不到／跳過</string>
+    <string name="tuning_ab_tip">請先用音樂 App 播放你常聽的歌曲，點下方切換試聽 A 與 B，再選出較喜歡的版本。</string>
+    <string name="tuning_listen_a">試聽 A</string>
+    <string name="tuning_listen_b">試聽 B</string>
+    <string name="tuning_pick_a">選 A 更好聽</string>
+    <string name="tuning_pick_b">選 B 更好聽</string>
+    <string name="tuning_pick_same">差不多（維持）</string>
+    <string name="tuning_result_title">測試完成</string>
+    <string name="tuning_result_desc">已算出你的專屬 10 段曲線（dB），可先切換對比原音，再存入自訂 EQ：</string>
+    <string name="tuning_compare_personal">聽個人化結果</string>
+    <string name="tuning_compare_original">聽原本聲音</string>
+    <string name="tuning_pick_slot">選擇要存入的自訂位置</string>
+    <string name="tuning_default_hearing_name">個人聽感</string>
+    <string name="tuning_default_ab_name">盲測專屬</string>
 </resources>

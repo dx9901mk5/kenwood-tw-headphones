@@ -91,4 +91,35 @@
     <string name="settings_about_desc">Independent interoperability app (Airoha RACE protocol). No OTA firmware updates; custom EQ stays in RAM only and never overwrites headset storage.</string>
     <string name="show_log">Show live log</string>
     <string name="hide_log">Hide live log</string>
+
+    <string name="tuning_open_btn">Personal sound test (Hearing / A-B blind)</string>
+    <string name="tuning_title">Personal sound test</string>
+    <string name="tuning_choose_desc">Pick a test to build your personal 10-band EQ. You can save it to any custom slot and stack it on built-in sounds.</string>
+    <string name="tuning_mode_hearing">Pure-tone hearing test</string>
+    <string name="tuning_mode_hearing_desc">Plays 8 frequencies from very soft to louder. Tap as soon as you hear each tone to compensate less-sensitive bands (best in a quiet room).</string>
+    <string name="tuning_start_hearing">Start hearing test</string>
+    <string name="tuning_mode_ab">Music A/B blind test</string>
+    <string name="tuning_mode_ab_desc">Play your own music and switch live between A and B across 5 rounds to find your preferred sound.</string>
+    <string name="tuning_start_ab">Start A/B test</string>
+    <string name="tuning_step_progress">Step %1$d / %2$d</string>
+    <string name="tuning_hearing_freq">Frequency: %1$s</string>
+    <string name="tuning_hearing_prep">Wear both earbuds, set media volume around 50%, stay in a quiet place, then tap below to begin.</string>
+    <string name="tuning_play_tone">Start playing tones</string>
+    <string name="tuning_hearing_level">Level: %1$d dB (ramping softly with safety cap)</string>
+    <string name="tuning_hearing_tip">Tap “I hear it!” as soon as you hear the soft beeps.</string>
+    <string name="tuning_heard_it">I hear it!</string>
+    <string name="tuning_skip_band">Cannot hear / Skip</string>
+    <string name="tuning_ab_tip">Start playing a song you know well, toggle between A and B below, then pick the one you prefer.</string>
+    <string name="tuning_listen_a">Listen A</string>
+    <string name="tuning_listen_b">Listen B</string>
+    <string name="tuning_pick_a">Prefer A</string>
+    <string name="tuning_pick_b">Prefer B</string>
+    <string name="tuning_pick_same">About the same</string>
+    <string name="tuning_result_title">Test complete</string>
+    <string name="tuning_result_desc">Your personal 10-band curve (dB) is ready. Compare it with the original sound and save to a custom slot:</string>
+    <string name="tuning_compare_personal">Personalized</string>
+    <string name="tuning_compare_original">Original</string>
+    <string name="tuning_pick_slot">Save to custom slot</string>
+    <string name="tuning_default_hearing_name">My Hearing</string>
+    <string name="tuning_default_ab_name">My Sound</string>
 </resources>

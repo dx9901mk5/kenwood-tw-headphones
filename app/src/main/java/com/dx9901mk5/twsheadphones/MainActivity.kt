@@ -91,6 +91,7 @@ import com.dx9901mk5.twsheadphones.rcsp.Peq
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevice
 import com.dx9901mk5.twsheadphones.rcsp.SavedDevices
 import com.dx9901mk5.twsheadphones.report.LogReporter
+import com.dx9901mk5.twsheadphones.tuning.PersonalTuningDialog
 import com.dx9901mk5.twsheadphones.update.ApkInstaller
 import com.dx9901mk5.twsheadphones.update.UpdateChecker
 import com.dx9901mk5.twsheadphones.update.UpdateInfo
@@ -605,6 +606,20 @@ private fun CustomEqCard(hp: HeadphoneState) {
     val nameFmt = stringResource(R.string.eq_slot_name)
     var slots by remember { mutableStateOf(EqSlots.load(context) { String.format(nameFmt, it) }) }
     var editing by remember { mutableStateOf<Int?>(null) }
+    var showTuning by remember { mutableStateOf(false) }
+
+    if (showTuning) {
+        PersonalTuningDialog(
+            slots = slots,
+            onDismiss = { showTuning = false },
+            onSaveToSlot = { idx, name, gains ->
+                slots = slots.toMutableList().also { it[idx] = EqSlot(name, gains) }
+                EqSlots.save(context, slots)
+                showTuning = false
+                HeadphoneManager.applyCustomEq(idx, gains)
+            }
+        )
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -624,6 +639,13 @@ private fun CustomEqCard(hp: HeadphoneState) {
                 stringResource(if (hp.hasTuning) R.string.custom_eq_note else R.string.custom_eq_no_tuning),
                 style = MaterialTheme.typography.bodySmall
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { showTuning = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.tuning_open_btn))
+            }
             Spacer(Modifier.height(8.dp))
             slots.forEachIndexed { i, slot ->
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

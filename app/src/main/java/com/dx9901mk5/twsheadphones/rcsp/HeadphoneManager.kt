@@ -411,6 +411,43 @@ object HeadphoneManager {
         }
     }
 
+    /** 個人化測試用即時試聽：只送 0x0E03 到耳機記憶體，不改動目前選中的自訂組別與儲存紀錄。 */
+    fun previewCustomEq(gains: List<Int>) {
+        val s = session ?: return
+        if (_state.value.link != LinkState.CONNECTED) return
+        scope.launch {
+            s.eqLock.withLock {
+                val curves = withTimeoutOrNull(15_000) { s.tuning.await() }.orEmpty()
+                val baseIdx = _state.value.eqPreset?.takeIf { it in curves } ?: 1
+                val base = curves[baseIdx] ?: curves.values.firstOrNull()
+                val leads = if (base != null) listOf(0x01, 0x00) else listOf(0x00, 0x01)
+                for (lead in leads) {
+                    val reply = CompletableDeferred<RaceFrame>()
+                    s.eqReply = reply
+                    val frame = RaceFrame(RaceFrame.CMD, ID_LIVE_EQ, Peq.payload(gains, base, lead))
+                    log("preview EQ: $gains base=#$baseIdx lead=%02X".format(lead))
+                    send(s, frame)
+                    val status = withTimeoutOrNull(3_000) { reply.await() }?.u8(0)
+                    s.eqReply = null
+                    if (session !== s || status == 0 || status == null) break
+                }
+            }
+        }
+    }
+
+    /** 取消測試預覽時還原回原本的 EQ 狀態（有開自訂就重送原本自訂，沒有就還原純內建音效）。 */
+    fun restoreAfterPreview() {
+        val s = session ?: return
+        if (_state.value.link != LinkState.CONNECTED) return
+        val activeSlot = _state.value.customEq
+        val activeGains = s.activeGains
+        if (activeSlot != null && activeGains != null) {
+            applyCustomEq(activeSlot, activeGains)
+        } else {
+            disableCustomEq()
+        }
+    }
+
     private suspend fun sendCustomEqLocked(s: Session, slot: Int, gains: List<Int>, presetIndex: Int?) {
         val curves = withTimeoutOrNull(15_000) { s.tuning.await() }.orEmpty()
         val baseIdx = presetIndex?.takeIf { it in curves } ?: 1

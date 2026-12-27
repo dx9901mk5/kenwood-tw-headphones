@@ -23,8 +23,8 @@ android {
         applicationId = "com.dx9901mk5.twsheadphones"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.2.2"
+        versionCode = 14
+        versionName = "1.3.0"
         base.archivesName.set("KenwoodTW-v${versionName}")
 
         // 自動更新用：指向本專案的 GitHub Releases

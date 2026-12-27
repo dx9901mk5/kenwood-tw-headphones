@@ -91,4 +91,35 @@
     <string name="settings_about_desc">独立互通实现（达发 RACE 协议）。不含 OTA 固件升级；自定义 EQ 仅在连接期间生效，不改写耳机存储区。</string>
     <string name="show_log">展开实时记录</string>
     <string name="hide_log">收起实时记录</string>
+
+    <string name="tuning_open_btn">个性化音频测试（听力／A/B 盲测）</string>
+    <string name="tuning_title">个性化音频测试</string>
+    <string name="tuning_choose_desc">选择一种方式建立专属于你的 10 段 EQ，测完可直接存入自定义组别并叠加在内置音效上。</string>
+    <string name="tuning_mode_hearing">纯音听阈测试</string>
+    <string name="tuning_mode_hearing_desc">依次播放 8 个频段由极小声渐强的纯音，一听到就按，自动补偿耳朵较不敏感的频段（建议安静环境）。</string>
+    <string name="tuning_start_hearing">开始纯音测试</string>
+    <string name="tuning_mode_ab">音乐 A/B 盲测</string>
+    <string name="tuning_mode_ab_desc">一边播放你常听的音乐，每轮实时切换 A 与 B 选出更好听的版本，5 轮收敛出专属音色。</string>
+    <string name="tuning_start_ab">开始 A/B 盲测</string>
+    <string name="tuning_step_progress">进度 %1$d / %2$d</string>
+    <string name="tuning_hearing_freq">当前频率：%1$s</string>
+    <string name="tuning_hearing_prep">请戴好双耳、将手机媒体音量调至平常约 50%，并保持环境安静，准备好后点下方开始播放。</string>
+    <string name="tuning_play_tone">开始播放纯音</string>
+    <string name="tuning_hearing_level">当前音量：%1$d dB（由小渐强，已设安全上限）</string>
+    <string name="tuning_hearing_tip">只要刚听到轻微的“哔、哔”声，立刻按“我听到了”。</string>
+    <string name="tuning_heard_it">我听到了！</string>
+    <string name="tuning_skip_band">听不到／跳过</string>
+    <string name="tuning_ab_tip">请先用音乐 App 播放你常听的歌曲，点下方切换试听 A 与 B，再选出更喜欢的版本。</string>
+    <string name="tuning_listen_a">试听 A</string>
+    <string name="tuning_listen_b">试听 B</string>
+    <string name="tuning_pick_a">选 A 更好听</string>
+    <string name="tuning_pick_b">选 B 更好听</string>
+    <string name="tuning_pick_same">差不多（维持）</string>
+    <string name="tuning_result_title">测试完成</string>
+    <string name="tuning_result_desc">已算出你的专属 10 段曲线（dB），可先切换对比原音，再存入自定义 EQ：</string>
+    <string name="tuning_compare_personal">听个性化结果</string>
+    <string name="tuning_compare_original">听原本声音</string>
+    <string name="tuning_pick_slot">选择要存入的自定义位置</string>
+    <string name="tuning_default_hearing_name">个人听感</string>
+    <string name="tuning_default_ab_name">盲测专属</string>
 </resources>

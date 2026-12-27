@@ -6,19 +6,20 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.2.2（versionCode 13）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.3.0（versionCode 14）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
 | 連線、左右耳電量、降噪／通透／關閉 | 耳機已接受並讀回 |
 | 內建音效 1～5（FLAT／BASS／CLEAR／DYNAMIC／VOCAL） | 已由實機讀回曲線頻響確認對應順序，`1.2.2` 按鈕直接顯示名稱 |
 | 藍牙編碼（LDAC／AAC／SBC）顯示與免 Shizuku 切換（CDM） | **實機已確認可讀**：`LDAC 96 kHz 32-bit (cdm=true, options=LDAC/SBC/AAC)`；實際切換待測 |
-| 自訂 EQ（五組、10 段） | **`1.2.1` 實機已確認 `lead=0x01` 有效！**`1.2.2` 改為保留全部 5 組原廠曲線，可自由疊加在目前選中的內建音效 1～5 上，並新增「關閉自訂」鈕（**待實機驗證疊加效果**） |
+| 自訂 EQ（五組、10 段）與 5 組內建音效疊加 | **`1.2.1` 實機已確認 `lead=0x01` 有效**；`1.2.2` 改為保留全部 5 組原廠曲線供自由疊加並新增「關閉自訂」鈕（待實機驗證疊加效果） |
+| 個人化音頻測試（純音聽閾測試 ＋ 音樂 A/B 盲測） | **`1.3.0` 新增**（100% 乾淨室，原生 `AudioTrack` 合成漸強純音＋即時 `0x0E03` 試聽與對比，一鍵存入自訂槽；**待實機驗證**） |
 | 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 可用（`1.2.1` 實機 `SysEQ` 確認 OPPO Android 17 `session 0` 回 Error -3，驗證硬體 `0x0E03` 為正解） |
 | 充電盒電量 | 耳機沒有回應 |
 
 **下一步**
-1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，確認 `1.2.2` 內建音效 1～5 × 自訂 EQ 疊加與「關閉自訂」還原效果。
+1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，確認 `1.2.2` 內建音效疊加與 `1.3.0` 個人化音頻測試（純音聽閾／音樂 A/B 盲測）實機體驗。
 2. 風聲消除（代碼未知，不可猜）等其他細節待實機資料確認。
 
 **發版流程（使用者要求一律發正式版並給連結）**
@@ -222,3 +223,11 @@
   - `HeadphoneManager.kt`：保留全部 5 組原廠曲線（`1 FLAT`、`2 BASS`、`3 CLEAR`、`4 DYNAMIC`、`5 VOCAL`）；套用自訂 EQ 時改以目前選中的內建音效曲線為底疊加；切換內建音效 1～5 時若自訂 EQ 啟用中會自動以新底曲線重新疊加；新增 `disableCustomEq()` 一鍵還原純內建音效；移除多餘的 `0x0D01` EQ relay。
   - `MainActivity.kt` 與三語字串：內建音效按鈕直接標示名稱並維持高亮、自訂 EQ 卡新增「關閉自訂」按鈕。
 - versionCode 13，`:app:assembleRelease` 通過（47 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**疊加效果待實機驗證。**
+
+## 2026-12-27 1.3.0：個人化音頻測試（純音聽閾測試 ＋ 音樂 A/B 盲測）
+- 新增 `tuning/PureTonePlayer.kt`：使用 Android 原生 `AudioTrack`（48 kHz mono 16-bit）合成平滑淡入淡出脈衝純音，音量從 -54 dB 緩慢階梯漸強並封頂於 -12 dB 保護聽力，零外部 SDK 依賴。
+- 新增 `tuning/PersonalTuning.kt`：
+  - **純音聽閾測試**：8 頻段（125～12k Hz）聽閾紀錄，依半增益原則（half-gain rule，限制 ±6 dB）內插換算 10 段個人化 EQ。
+  - **音樂 A/B 盲測**：5 輪（低頻量感、人聲平衡、高頻解析、中低頻厚度、動態空氣感）透過 `HeadphoneManager.previewCustomEq()` 即時送 `0x0E03` 試聽，盲選收斂出專屬 10 段曲線。
+- 新增 `tuning/PersonalTuningDialog.kt` 並整合至 `MainActivity.kt`（自訂 EQ 卡片入口）與三語資源：測完可即時切換「個人化結果 vs 原本聲音」對比，一鍵命名存入自訂 1～5 並套用；取消時自動呼叫 `restoreAfterPreview()` 還原原本聲音。
+- versionCode 14，`:app:assembleRelease` 通過（50 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**
