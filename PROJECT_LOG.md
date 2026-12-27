@@ -6,21 +6,20 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.2.1（versionCode 12）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.2.2（versionCode 13）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
-| 連線、左右耳電量、降噪／通透／關閉、內建音效 1～4 | 耳機已接受並讀回；**實際聽感沒有人回報過** |
-| 內建音效 5、編號與名稱（FLAT／BASS／CLEAR／DYNAMIC／VOCAL）的對應 | 未確認（`0xE402` 已讀出 8 組：`E410`～`E414` 內建 5 組＋`E42D`～`E42F` 原廠自訂 3 組，皆含 44.1k/48k/88.2k/96k） |
+| 連線、左右耳電量、降噪／通透／關閉 | 耳機已接受並讀回 |
+| 內建音效 1～5（FLAT／BASS／CLEAR／DYNAMIC／VOCAL） | 已由實機讀回曲線頻響確認對應順序，`1.2.2` 按鈕直接顯示名稱 |
 | 藍牙編碼（LDAC／AAC／SBC）顯示與免 Shizuku 切換（CDM） | **實機已確認可讀**：`LDAC 96 kHz 32-bit (cdm=true, options=LDAC/SBC/AAC)`；實際切換待測 |
-| 自訂 EQ（五組、10 段） | 1.2.0 實機送 `lead=0x00` 雖回 `00` 但無效；1.2.1 改對 V3 晶片送 `lead=0x01` 並轉送另一耳（`0x0D01`），**待實機重測** |
-| 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 回報可用；1.2.1 新增 `AudioEqProbe` 一次性偵測系統軟體 EQ 與編碼狀態寫入回報表頭 |
+| 自訂 EQ（五組、10 段） | **`1.2.1` 實機已確認 `lead=0x01` 有效！**`1.2.2` 改為保留全部 5 組原廠曲線，可自由疊加在目前選中的內建音效 1～5 上，並新增「關閉自訂」鈕（**待實機驗證疊加效果**） |
+| 雙分頁原廠風格設定頁、深色主題、App 內自動更新、Gmail 回報 | 可用（`1.2.1` 實機 `SysEQ` 確認 OPPO Android 17 `session 0` 回 Error -3，驗證硬體 `0x0E03` 為正解） |
 | 充電盒電量 | 耳機沒有回應 |
 
 **下一步**
-1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，讀紀錄、修正、發下一版並給連結。
-2. 1.2.1 回報的判讀：確認 `lead=01` 與 `custom EQ relay -> partner=` 的回覆狀態與實際聽感；若 `lead=01` 仍無效，可依 `SysEQ:` 摘要決定是否加入手機端 `DynamicsProcessing` 軟體 EQ 引擎。
-3. 風聲消除（代碼未知，不可猜）等其他細節待實機資料確認。
+1. 使用者說「收信」或「讀回報」：到 Gmail 找主旨含 `KENWOOD TW` 的回報，確認 `1.2.2` 內建音效 1～5 × 自訂 EQ 疊加與「關閉自訂」還原效果。
+2. 風聲消除（代碼未知，不可猜）等其他細節待實機資料確認。
 
 **發版流程（使用者要求一律發正式版並給連結）**
 1. 調高 `app/build.gradle.kts` 的 versionCode／versionName。
@@ -213,3 +212,13 @@
   - `Peq.kt` / `HeadphoneManager.kt`：對讀到原廠 `0xE402` 曲線的 V3 晶片改優先送 `lead = 0x01`（被拒才退回 `0x00`），並在收到 `00` 後透過 `0x0D01` 同步轉送另一耳（partner）。
   - 新增 `codec/AudioEqProbe.kt` 並整合至 `LogReporter.kt` 與回報按鈕：按回報時一次性唯讀偵測藍牙編碼／CDM 狀態與 Android 系統端軟體 EQ（`DynamicsProcessing`／`Equalizer`／`BassBoost`／`Virtualizer`／`LoudnessEnhancer` 與 OEM 音效清單），寫入回報表頭 `Codec:` 與 `SysEQ:`。
 - versionCode 12，`:app:assembleRelease` 通過（43 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**
+
+## 2026-12-27 第六份實機回報（1.2.1）與 1.2.2：自訂 EQ 實機有效！改為支援 5 組內建音效 × 自訂 EQ 自由疊加
+- 回報（OPPO CPH2841，Android 17，GLASS Core Pro）：
+  - **自訂 EQ 實機有反應！** `0x0E03` 帶 `lead = 0x01` 由 agent 接受（`< 5B 0E03 [00]`）後生效；手動 `0x0D01` relay 給 partner 回 `01`（表示 agent 端已統一處理，不需手動轉送）。
+  - **問題**：測試者回報套用自訂 EQ 後無法疊加原本的 5 個內建音效（因為舊程式只保留第 1 組 `E410` FLAT 當底，丟掉 2～5 組曲線）。
+  - **`AudioEqProbe` 回報**：OPPO Android 17 上 `session 0` 系統音效全回 `Error: -3`，驗證耳機硬體 `0x0E03` 為正解。
+- **1.2.2 修正**：
+  - `HeadphoneManager.kt`：保留全部 5 組原廠曲線（`1 FLAT`、`2 BASS`、`3 CLEAR`、`4 DYNAMIC`、`5 VOCAL`）；套用自訂 EQ 時改以目前選中的內建音效曲線為底疊加；切換內建音效 1～5 時若自訂 EQ 啟用中會自動以新底曲線重新疊加；新增 `disableCustomEq()` 一鍵還原純內建音效；移除多餘的 `0x0D01` EQ relay。
+  - `MainActivity.kt` 與三語字串：內建音效按鈕直接標示名稱並維持高亮、自訂 EQ 卡新增「關閉自訂」按鈕。
+- versionCode 13，`:app:assembleRelease` 通過（47 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**疊加效果待實機驗證。**

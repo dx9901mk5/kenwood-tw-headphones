@@ -53,9 +53,9 @@
     <string name="raw_code">Mode code reported by headphones: %1$s</string>
     <string name="transparent_ready">Transparency mode of these headphones is remembered</string>
     <string name="sound_mode">Built-in sound modes</string>
-    <string name="sound_mode_note">The headphones have 5 built-in sounds: FLAT, BASS, CLEAR, DYNAMIC, VOCAL. Which number is which is still being confirmed.</string>
+    <string name="sound_mode_note">Select the base built-in sound. When a custom EQ is active below, it automatically stacks on top of the selected sound.</string>
     <string name="custom_eq">Custom EQ</string>
-    <string name="custom_eq_note">Five presets you can rename. Changes are added to the first built-in sound, last while connected, and never overwrite the headphones. Tap a built-in sound to undo.</string>
+    <string name="custom_eq_note">Five presets you can rename. Stacks on top of the selected built-in sound (1–5), lasts while connected, and never overwrites the headphones. Tap “Turn off” to restore the pure built-in sound.</string>
     <string name="custom_eq_no_tuning">The factory sound has not been read yet. Applying a custom EQ now replaces the factory tuning and may sound dull. Tap a built-in sound to undo.</string>
     <string name="eq_slot_name">Custom %1$d</string>
     <string name="eq_edit">Edit</string>
@@ -64,6 +64,7 @@
     <string name="eq_name">Name</string>
     <string name="eq_reset">Reset all</string>
     <string name="eq_save">Save and apply</string>
+    <string name="eq_disable">Turn off</string>
 
     <string name="tab_control">Control</string>
     <string name="tab_settings">Settings</string>

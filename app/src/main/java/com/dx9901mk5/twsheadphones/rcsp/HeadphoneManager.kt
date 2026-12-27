@@ -140,8 +140,10 @@ object HeadphoneManager {
         /** 等待中的讀取／等化器回覆；兩者的回覆都不帶編號，所以一次只送一個。 */
         @Volatile var nvReply: CompletableDeferred<RaceFrame>? = null
         @Volatile var eqReply: CompletableDeferred<RaceFrame>? = null
-        /** 原廠第一組音效的曲線，讀取完成（或失敗）後才有值。 */
-        val tuning = CompletableDeferred<Peq.Curve?>()
+        /** 原廠各組內建音效的曲線（1 起算），讀取完成（或失敗）後才有值。 */
+        val tuning = CompletableDeferred<Map<Int, Peq.Curve>>()
+        /** 目前使用中的自訂 EQ 增益（切換內建音效時用來自動重新疊加）。 */
+        @Volatile var activeGains: List<Int>? = null
         val eqLock = Mutex()
         var job: Job? = null
     }
@@ -359,64 +361,78 @@ object HeadphoneManager {
         sendNoise(s, 0x00, 0x0A, filter, types.first())
     }
 
-    /** 切換耳機內建音效；只選擇編號，不寫入等化器內容。 */
+    /** 切換耳機內建音效；若目前有啟用自訂 EQ，會改以新選的內建音效曲線為底重新疊加。 */
     fun setEqPreset(index: Int) {
         val s = session ?: return
         if (_state.value.link != LinkState.CONNECTED) return
         scope.launch {
             s.eqLock.withLock {
                 val now = _state.value
-                if (now.customEq != null && now.eqPreset == index) {
-                    // 重選同一個音效時耳機可能不會重新載入，先切到隔壁再切回來
-                    send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, if (index == 1) 2 else 1))
-                    delay(400)
-                }
-                clearCustomEq(s)
+                val activeSlot = now.customEq
+                val activeGains = s.activeGains
                 send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, index))
-                delay(400)
+                delay(300)
+                send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+                _state.update { it.copy(eqPreset = index) }
+                if (activeSlot != null && activeGains != null) {
+                    delay(150)
+                    sendCustomEqLocked(s, activeSlot, activeGains, index)
+                }
+            }
+        }
+    }
+
+    /** 關閉自訂 EQ，還原為目前選中的純內建音效。 */
+    fun disableCustomEq() {
+        val s = session ?: return
+        if (_state.value.link != LinkState.CONNECTED) return
+        scope.launch {
+            s.eqLock.withLock {
+                val index = _state.value.eqPreset ?: 1
+                clearCustomEq(s)
+                // 重選同一個音效時耳機可能不會重新載入，先切到隔壁再切回來
+                send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, if (index == 1) 2 else 1))
+                delay(300)
+                send(s, RaceFrame.command(ID_SELECT, MODULE_EQ, 0, index))
+                delay(300)
                 send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
             }
         }
     }
 
-    /** 套用自訂 EQ：即時生效、不寫入耳機儲存區。 */
+    /** 套用自訂 EQ：疊加在目前選中的內建音效曲線上，即時生效、不寫入耳機儲存區。 */
     fun applyCustomEq(slot: Int, gains: List<Int>) {
         val s = session ?: return
         if (_state.value.link != LinkState.CONNECTED) return
-        scope.launch { sendCustomEq(s, slot, gains) }
+        scope.launch {
+            s.eqLock.withLock {
+                sendCustomEqLocked(s, slot, gains, _state.value.eqPreset)
+            }
+        }
     }
 
-    private suspend fun sendCustomEq(s: Session, slot: Int, gains: List<Int>) = s.eqLock.withLock {
-        val base = withTimeoutOrNull(15_000) { s.tuning.await() }
+    private suspend fun sendCustomEqLocked(s: Session, slot: Int, gains: List<Int>, presetIndex: Int?) {
+        val curves = withTimeoutOrNull(15_000) { s.tuning.await() }.orEmpty()
+        val baseIdx = presetIndex?.takeIf { it in curves } ?: 1
+        val base = curves[baseIdx] ?: curves.values.firstOrNull()
         // 達發 V3 晶片（AB1585 等，有 0xE402 原廠曲線）0x0E03 第一個位元組用 0x01；若被拒才退回 0x00
         val leads = if (base != null) listOf(0x01, 0x00) else listOf(0x00, 0x01)
         var status: Int? = null
-        var sentFrame: RaceFrame? = null
-        var usedLead = leads.first()
         for (lead in leads) {
             val reply = CompletableDeferred<RaceFrame>()
             s.eqReply = reply
-            usedLead = lead
             val frame = RaceFrame(RaceFrame.CMD, ID_LIVE_EQ, Peq.payload(gains, base, lead))
-            log("custom EQ ${slot + 1}: $gains base=${base != null} lead=%02X".format(lead))
+            log("custom EQ ${slot + 1}: $gains base=#$baseIdx(${base != null}) lead=%02X".format(lead))
             send(s, frame)
             status = withTimeoutOrNull(3_000) { reply.await() }?.u8(0)
             s.eqReply = null
-            if (session !== s) return@withLock
-            if (status == 0) {
-                sentFrame = frame
-                break
-            }
+            if (session !== s) return
+            if (status == 0) break
             log("custom EQ lead=%02X rejected: status=$status".format(lead))
             if (status == null) break // 逾時不重複送
         }
-        if (status == 0 && sentFrame != null) {
-            // 同步透過 0x0D01 轉送另一耳（partner），確保雙耳一致生效
-            s.partnerId?.let { pid ->
-                delay(150)
-                log("custom EQ relay -> partner=%02X lead=%02X".format(pid, usedLead))
-                send(s, relay(pid, sentFrame))
-            }
+        if (status == 0) {
+            s.activeGains = gains
             _state.update { it.copy(customEq = slot, lastError = null) }
             prefs()?.edit()?.putInt(s.target.address + EQ_SUFFIX, slot)?.apply()
         } else {
@@ -426,6 +442,7 @@ object HeadphoneManager {
     }
 
     private fun clearCustomEq(s: Session) {
+        s.activeGains = null
         _state.update { it.copy(customEq = null) }
         prefs()?.edit()?.remove(s.target.address + EQ_SUFFIX)?.apply()
     }
@@ -435,12 +452,14 @@ object HeadphoneManager {
         val context = appContext ?: return
         val slot = loadPref(s.target.address + EQ_SUFFIX, 0) ?: return
         val gains = EqSlots.load(context) { "" }.getOrNull(slot)?.gains ?: return
-        sendCustomEq(s, slot, gains)
+        s.eqLock.withLock {
+            sendCustomEqLocked(s, slot, gains, _state.value.eqPreset)
+        }
     }
 
-    /** 讀取原廠內建音效的曲線（唯讀），以第一組作為自訂 EQ 的底（依官方順序推測為 FLAT，未確認）。 */
+    /** 讀取原廠內建音效的所有曲線（唯讀），供自訂 EQ 依目前選中的內建音效即時疊加。 */
     private suspend fun loadTuning(s: Session) {
-        var base: Peq.Curve? = null
+        val curves = LinkedHashMap<Int, Peq.Curve>()
         try {
             val chip = readNv(s, NV_CHIP_NAME) ?: return
             log("chip: " + String(chip, Charsets.US_ASCII).filter { it in ' '..'~' })
@@ -450,11 +469,11 @@ object HeadphoneManager {
                 val raw = readNv(s, key) ?: return
                 val curve = Peq.parse(raw)
                 log("sound ${i + 1} [%04X]: ".format(key) + (curve?.describe() ?: "? " + hex(raw)))
-                if (i == 0) base = curve
+                if (curve != null) curves[i + 1] = curve
             }
         } finally {
-            s.tuning.complete(base)
-            if (session === s) _state.update { it.copy(hasTuning = base != null) }
+            s.tuning.complete(curves)
+            if (session === s) _state.update { it.copy(hasTuning = curves.isNotEmpty()) }
         }
     }
 

@@ -566,20 +566,30 @@ private fun CodecCard(hp: HeadphoneState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SoundModeCard(hp: HeadphoneState) {
+    val presets = listOf(
+        1 to "1 FLAT",
+        2 to "2 BASS",
+        3 to "3 CLEAR",
+        4 to "4 DYNAMIC",
+        5 to "5 VOCAL",
+    )
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(R.string.sound_mode), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val pad = PaddingValues(0.dp)
-                (1..5).forEach { i ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { (i, label) ->
                     val onClick: () -> Unit = { HeadphoneManager.setEqPreset(i) }
-                    if (hp.customEq == null && hp.eqPreset == i) {
-                        Button(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
+                    if (hp.eqPreset == i) {
+                        Button(onClick) { Text(label) }
                     } else {
-                        OutlinedButton(onClick, Modifier.weight(1f), contentPadding = pad) { Text("$i") }
+                        OutlinedButton(onClick) { Text(label) }
                     }
                 }
             }
@@ -598,7 +608,18 @@ private fun CustomEqCard(hp: HeadphoneState) {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.custom_eq), style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.custom_eq),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (hp.customEq != null) {
+                    TextButton(onClick = { HeadphoneManager.disableCustomEq() }) {
+                        Text(stringResource(R.string.eq_disable))
+                    }
+                }
+            }
             Text(
                 stringResource(if (hp.hasTuning) R.string.custom_eq_note else R.string.custom_eq_no_tuning),
                 style = MaterialTheme.typography.bodySmall

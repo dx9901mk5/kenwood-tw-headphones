@@ -53,9 +53,9 @@
     <string name="raw_code">耳机上报的模式代码：%1$s</string>
     <string name="transparent_ready">已记住这副耳机的通透模式</string>
     <string name="sound_mode">内置音效</string>
-    <string name="sound_mode_note">耳机内置 5 种音效：FLAT、BASS、CLEAR、DYNAMIC、VOCAL，编号对应哪一种仍在确认。</string>
+    <string name="sound_mode_note">选择底层内置音效；若下方自定义 EQ 使用中，会自动以当前选中的内置音效为底实时叠加。</string>
     <string name="custom_eq">自定义 EQ</string>
-    <string name="custom_eq_note">五组可改名。调整会叠加在原厂第一组音色上，只在连接期间生效，不会改写耳机；点内置音效即还原。</string>
+    <string name="custom_eq_note">五组可改名，叠加在当前选中的内置音效（1～5）上，只在连接期间生效、不改写耳机；点“关闭自定义”即还原纯内置音效。</string>
     <string name="custom_eq_no_tuning">尚未读到耳机的原厂音色。现在应用自定义 EQ 会取代原厂调音，声音可能偏闷；点内置音效即还原。</string>
     <string name="eq_slot_name">自定义 %1$d</string>
     <string name="eq_edit">编辑</string>
@@ -64,6 +64,7 @@
     <string name="eq_name">名称</string>
     <string name="eq_reset">全部归零</string>
     <string name="eq_save">保存并应用</string>
+    <string name="eq_disable">关闭自定义</string>
 
     <string name="tab_control">控制</string>
     <string name="tab_settings">设置</string>
