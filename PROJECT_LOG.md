@@ -6,7 +6,7 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.3.0（versionCode 14）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.3.1（versionCode 15）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
@@ -231,3 +231,10 @@
   - **音樂 A/B 盲測**：5 輪（低頻量感、人聲平衡、高頻解析、中低頻厚度、動態空氣感）透過 `HeadphoneManager.previewCustomEq()` 即時送 `0x0E03` 試聽，盲選收斂出專屬 10 段曲線。
 - 新增 `tuning/PersonalTuningDialog.kt` 並整合至 `MainActivity.kt`（自訂 EQ 卡片入口）與三語資源：測完可即時切換「個人化結果 vs 原本聲音」對比，一鍵命名存入自訂 1～5 並套用；取消時自動呼叫 `restoreAfterPreview()` 還原原本聲音。
 - versionCode 14，`:app:assembleRelease` 通過（50 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**
+
+## 2026-12-27 1.3.1：強化自訂 EQ 儲存與命名體驗（一鍵改名、另存新組、自由增刪、滑桿即時試聽）
+- `rcsp/EqSlots.kt`：解除固定 5 組上限（保留至少 5 組預設槽，支援自由新增多組與刪除多餘組別）。
+- `MainActivity.kt` 與三語字串：
+  - 每組自訂 EQ 旁新增鉛筆圖示與點擊名稱即可跳出「重新命名」彈窗（`EqNameDialog`），一鍵改名並顯示「已儲存」提示。
+  - 修正 `EqEditor` 缺少 `remember(slot)` 鍵值問題；拖動滑桿放開即送 `previewCustomEq` 即時試聽；新增「另存新組」與卡片底部「＋ 新增自訂 EQ」按鈕。
+- versionCode 15，`:app:assembleRelease` 通過（40 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**

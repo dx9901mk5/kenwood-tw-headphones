@@ -65,6 +65,13 @@
     <string name="eq_reset">Reset all</string>
     <string name="eq_save">Save and apply</string>
     <string name="eq_disable">Turn off</string>
+    <string name="eq_rename_title">Rename custom EQ</string>
+    <string name="eq_save_as">Save as new</string>
+    <string name="eq_save_as_title">Save &amp; name new EQ</string>
+    <string name="eq_save_name_confirm">Save</string>
+    <string name="eq_add_new">+ Add custom EQ</string>
+    <string name="eq_delete">Delete</string>
+    <string name="eq_saved_toast">Saved “%1$s”</string>
 
     <string name="tab_control">Control</string>
     <string name="tab_settings">Settings</string>

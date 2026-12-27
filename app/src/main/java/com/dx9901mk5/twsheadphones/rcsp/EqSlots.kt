@@ -8,11 +8,11 @@ import org.json.JSONObject
 data class EqSlot(val name: String, val gains: List<Int>)
 
 /**
- * 五組自訂 EQ 存在手機端（SharedPreferences）。
+ * 自訂 EQ 存在手機端（SharedPreferences），預設至少 5 組，支援自由新增、改名、另存與刪除。
  * 耳機不保存自訂 EQ，由 App 套用時送出，重新連線後再送一次。
  */
 object EqSlots {
-    const val COUNT = 5
+    const val MIN_COUNT = 5
     private const val PREF = "eq_slots"
     private const val KEY = "slots"
 
@@ -26,7 +26,8 @@ object EqSlots {
                 EqSlot(o.optString("name"), List(g.length()) { g.getInt(it) })
             }
         }.getOrDefault(emptyList())
-        return List(COUNT) { i ->
+        val total = maxOf(MIN_COUNT, saved.size)
+        return List(total) { i ->
             val s = saved.getOrNull(i)
             EqSlot(s?.name?.takeIf { it.isNotBlank() } ?: defaultName(i + 1), s?.gains.orEmpty())
         }

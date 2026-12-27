@@ -35,14 +35,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -604,19 +608,61 @@ private fun SoundModeCard(hp: HeadphoneState) {
 private fun CustomEqCard(hp: HeadphoneState) {
     val context = LocalContext.current
     val nameFmt = stringResource(R.string.eq_slot_name)
+    val savedToastFmt = stringResource(R.string.eq_saved_toast)
     var slots by remember { mutableStateOf(EqSlots.load(context) { String.format(nameFmt, it) }) }
     var editing by remember { mutableStateOf<Int?>(null) }
+    var renamingIdx by remember { mutableStateOf<Int?>(null) }
+    var saveAsGains by remember { mutableStateOf<List<Int>?>(null) }
     var showTuning by remember { mutableStateOf(false) }
+
+    fun persist(next: List<EqSlot>) {
+        slots = next
+        EqSlots.save(context, next)
+    }
 
     if (showTuning) {
         PersonalTuningDialog(
             slots = slots,
             onDismiss = { showTuning = false },
             onSaveToSlot = { idx, name, gains ->
-                slots = slots.toMutableList().also { it[idx] = EqSlot(name, gains) }
-                EqSlots.save(context, slots)
+                persist(slots.toMutableList().also { it[idx] = EqSlot(name, gains) })
                 showTuning = false
                 HeadphoneManager.applyCustomEq(idx, gains)
+                Toast.makeText(context, String.format(savedToastFmt, name), Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    renamingIdx?.let { idx ->
+        val target = slots.getOrNull(idx)
+        if (target != null) {
+            EqNameDialog(
+                title = stringResource(R.string.eq_rename_title),
+                initialName = target.name,
+                onDismiss = { renamingIdx = null },
+                onConfirm = { newName ->
+                    val finalName = newName.trim().ifBlank { String.format(nameFmt, idx + 1) }
+                    persist(slots.toMutableList().also { it[idx] = target.copy(name = finalName) })
+                    renamingIdx = null
+                    Toast.makeText(context, String.format(savedToastFmt, finalName), Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
+
+    saveAsGains?.let { pendingGains ->
+        EqNameDialog(
+            title = stringResource(R.string.eq_save_as_title),
+            initialName = String.format(nameFmt, slots.size + 1),
+            onDismiss = { saveAsGains = null },
+            onConfirm = { newName ->
+                val finalName = newName.trim().ifBlank { String.format(nameFmt, slots.size + 1) }
+                val newIdx = slots.size
+                persist(slots + EqSlot(finalName, pendingGains))
+                saveAsGains = null
+                editing = null
+                HeadphoneManager.applyCustomEq(newIdx, pendingGains)
+                Toast.makeText(context, String.format(savedToastFmt, finalName), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -649,7 +695,23 @@ private fun CustomEqCard(hp: HeadphoneState) {
             Spacer(Modifier.height(8.dp))
             slots.forEachIndexed { i, slot ->
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(slot.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        slot.name,
+                        modifier = Modifier.weight(1f).clickable { renamingIdx = i },
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    IconButton(onClick = { renamingIdx = i }) {
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.eq_rename_title))
+                    }
+                    if (slots.size > EqSlots.MIN_COUNT && i >= EqSlots.MIN_COUNT) {
+                        IconButton(onClick = {
+                            if (hp.customEq == i) HeadphoneManager.disableCustomEq()
+                            if (editing == i) editing = null
+                            persist(slots.filterIndexed { idx, _ -> idx != i })
+                        }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.eq_delete))
+                        }
+                    }
                     TextButton(onClick = { editing = if (editing == i) null else i }) {
                         Text(stringResource(if (editing == i) R.string.cancel else R.string.eq_edit))
                     }
@@ -664,28 +726,76 @@ private fun CustomEqCard(hp: HeadphoneState) {
                     }
                 }
                 if (editing == i) {
-                    EqEditor(slot) { saved ->
-                        val named = if (saved.name.isBlank()) saved.copy(name = String.format(nameFmt, i + 1)) else saved
-                        slots = slots.toMutableList().also { it[i] = named }
-                        EqSlots.save(context, slots)
-                        editing = null
-                        HeadphoneManager.applyCustomEq(i, named.gains)
-                    }
+                    EqEditor(
+                        slot = slot,
+                        onSave = { saved ->
+                            val named = if (saved.name.isBlank()) saved.copy(name = String.format(nameFmt, i + 1)) else saved
+                            persist(slots.toMutableList().also { it[i] = named })
+                            editing = null
+                            HeadphoneManager.applyCustomEq(i, named.gains)
+                            Toast.makeText(context, String.format(savedToastFmt, named.name), Toast.LENGTH_SHORT).show()
+                        },
+                        onSaveAsNew = { gains -> saveAsGains = gains }
+                    )
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = { saveAsGains = List(Peq.FREQS.size) { 0 } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.eq_add_new))
             }
         }
     }
 }
 
 @Composable
-private fun EqEditor(slot: EqSlot, onSave: (EqSlot) -> Unit) {
-    var name by remember { mutableStateOf(slot.name) }
-    var gains by remember { mutableStateOf(List(Peq.FREQS.size) { slot.gains.getOrElse(it) { 0 } }) }
+private fun EqNameDialog(
+    title: String,
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var text by remember(initialName) { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(24) },
+                label = { Text(stringResource(R.string.eq_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(text) }) {
+                Text(stringResource(R.string.eq_save_name_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun EqEditor(
+    slot: EqSlot,
+    onSave: (EqSlot) -> Unit,
+    onSaveAsNew: (List<Int>) -> Unit,
+) {
+    var name by remember(slot) { mutableStateOf(slot.name) }
+    var gains by remember(slot) { mutableStateOf(List(Peq.FREQS.size) { slot.gains.getOrElse(it) { 0 } }) }
 
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         OutlinedTextField(
             value = name,
-            onValueChange = { name = it.take(20) },
+            onValueChange = { name = it.take(24) },
             label = { Text(stringResource(R.string.eq_name)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -701,6 +811,7 @@ private fun EqEditor(slot: EqSlot, onSave: (EqSlot) -> Unit) {
                 Slider(
                     value = gains[i].toFloat(),
                     onValueChange = { v -> gains = gains.toMutableList().also { it[i] = v.roundToInt() } },
+                    onValueChangeFinished = { HeadphoneManager.previewCustomEq(gains) },
                     valueRange = -Peq.MAX_GAIN.toFloat()..Peq.MAX_GAIN.toFloat(),
                     modifier = Modifier.weight(1f)
                 )
@@ -713,12 +824,29 @@ private fun EqEditor(slot: EqSlot, onSave: (EqSlot) -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { gains = gains.map { 0 } }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = {
+                    val zero = gains.map { 0 }
+                    gains = zero
+                    HeadphoneManager.previewCustomEq(zero)
+                },
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(stringResource(R.string.eq_reset))
             }
-            Button(onClick = { onSave(EqSlot(name.trim(), gains)) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.eq_save))
+            OutlinedButton(
+                onClick = { onSaveAsNew(gains) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(stringResource(R.string.eq_save_as))
             }
+        }
+        Spacer(Modifier.height(6.dp))
+        Button(
+            onClick = { onSave(EqSlot(name.trim(), gains)) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.eq_save))
         }
     }
 }

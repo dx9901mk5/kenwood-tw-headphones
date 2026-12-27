@@ -65,6 +65,13 @@
     <string name="eq_reset">全部歸零</string>
     <string name="eq_save">儲存並套用</string>
     <string name="eq_disable">關閉自訂</string>
+    <string name="eq_rename_title">重新命名自訂 EQ</string>
+    <string name="eq_save_as">另存新組</string>
+    <string name="eq_save_as_title">另存並命名自訂 EQ</string>
+    <string name="eq_save_name_confirm">儲存</string>
+    <string name="eq_add_new">＋ 新增自訂 EQ</string>
+    <string name="eq_delete">刪除</string>
+    <string name="eq_saved_toast">已儲存「%1$s」</string>
 
     <string name="tab_control">控制</string>
     <string name="tab_settings">設定</string>
