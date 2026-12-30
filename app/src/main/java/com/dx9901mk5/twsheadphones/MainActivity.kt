@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Headphones
@@ -52,6 +53,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -68,6 +70,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +107,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 系統列圖示深淺跟著系統主題，才看得清楚
@@ -141,7 +148,7 @@ private fun MainScreen() {
     val context = LocalContext.current
     val hp by HeadphoneManager.state.collectAsState()
     var granted by remember { mutableStateOf(hasBluetoothPermissions(context)) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -902,15 +909,34 @@ private fun SettingsCard() {
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 
     var autoUpdate by remember { mutableStateOf(prefs.getBoolean("auto_update", true)) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
 
+    val selectedLanguageTag = AppLanguage.getSelectedTag(context)
+    val systemLanguageLabel = stringResource(R.string.settings_language_system)
+    val currentLanguageLabel = AppLanguage.options
+        .firstOrNull { it.tag == selectedLanguageTag }
+        ?.nativeName ?: systemLanguageLabel
+
     val checkingText = stringResource(R.string.checking_update)
     val noneText = stringResource(R.string.update_none)
     val failedText = stringResource(R.string.update_failed)
     val availableFmt = stringResource(R.string.update_available)
+
+    if (showLanguageDialog) {
+        LanguagePickerDialog(
+            selectedTag = selectedLanguageTag,
+            systemLabel = systemLanguageLabel,
+            onDismiss = { showLanguageDialog = false },
+            onSelect = { tag ->
+                showLanguageDialog = false
+                AppLanguage.apply(context, tag)
+            }
+        )
+    }
 
     fun runCheck() {
         scope.launch {
@@ -940,6 +966,31 @@ private fun SettingsCard() {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_theme_title), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.settings_theme_desc), style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showLanguageDialog = true }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.settings_language_title),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        currentLanguageLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = null
+                )
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 
@@ -1011,6 +1062,48 @@ private fun SettingsCard() {
 }
 
 @Composable
+private fun LanguagePickerDialog(
+    selectedTag: String,
+    systemLabel: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_language_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                AppLanguage.options.forEach { option ->
+                    val label = option.nativeName ?: systemLabel
+                    val selected = option.tag == selectedTag
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(option.tag) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
 private fun AboutCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -1038,6 +1131,7 @@ private fun DiagnosticsCard() {
     val lines by HeadphoneManager.log.collectAsState()
     val hp by HeadphoneManager.state.collectAsState()
     val copiedText = stringResource(R.string.copied)
+    val logLabel = stringResource(R.string.diagnostics)
     val introText = stringResource(R.string.report_intro)
     val noMailText = stringResource(R.string.no_mail_app)
     val pickFirstText = stringResource(R.string.pick_first)
@@ -1047,7 +1141,7 @@ private fun DiagnosticsCard() {
 
     fun copyReport() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("log", LogReporter.buildReport(context, HeadphoneManager.state.value, HeadphoneManager.log.value)))
+        cm.setPrimaryClip(ClipData.newPlainText(logLabel, LogReporter.buildReport(context, HeadphoneManager.state.value, HeadphoneManager.log.value)))
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {

@@ -94,6 +94,9 @@
     <string name="settings_general">General &amp; Updates</string>
     <string name="settings_theme_title">Appearance</string>
     <string name="settings_theme_desc">Follows system dark / light theme automatically</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_dialog_title">Choose language</string>
+    <string name="settings_language_system">Follow system</string>
     <string name="settings_about">About</string>
     <string name="settings_about_desc">Independent interoperability app (Airoha RACE protocol). No OTA firmware updates; custom EQ stays in RAM only and never overwrites headset storage.</string>
     <string name="show_log">Show live log</string>

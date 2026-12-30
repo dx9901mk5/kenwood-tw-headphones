@@ -94,6 +94,9 @@
     <string name="settings_general">常规与更新</string>
     <string name="settings_theme_title">外观主题</string>
     <string name="settings_theme_desc">自动跟随系统深色／浅色模式</string>
+    <string name="settings_language_title">语言</string>
+    <string name="settings_language_dialog_title">选择语言</string>
+    <string name="settings_language_system">跟随系统</string>
     <string name="settings_about">关于本 App</string>
     <string name="settings_about_desc">独立互通实现（达发 RACE 协议）。不含 OTA 固件升级；自定义 EQ 仅在连接期间生效，不改写耳机存储区。</string>
     <string name="show_log">展开实时记录</string>
