@@ -4,6 +4,7 @@
 
 - 接手前先讀 `PROJECT_LOG.md` 開頭的「▶ 下次從這裡接續」；範圍與原則見 `README.md`。
 - 完成重大進度後寫回 `PROJECT_LOG.md`，並更新 `..\_Claude同步\WORKSPACE_STATUS.md` 對應列。
+- **版本保留上限**：本機 APK 與 GitHub Releases **最多只保留最新 5 版**；每次發新版後，超出 5 版的舊本機 APK 移至 Windows 資源回收桶，舊 Release 一併清理。
 - 本 repo 是**公開的**：測試者的姓名、信箱、回報信內容（含曾配對裝置清單）、金鑰與密碼都不可寫進筆記、提交或 Release。
 
 ## 不可做

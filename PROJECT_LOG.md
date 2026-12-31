@@ -38,7 +38,8 @@
 3. 核對版本，簽章 SHA-256 須為 `f877ca62073bb6dc3788adf6e4669ce3ae2d0aef71bae38bee661e4b522f0590`。
 4. 寫本檔，確認暫存清單沒有金鑰或 APK，提交並推送 `main`。
 5. `gh release create vX.Y.Z <apk> --target main --latest`，說明用繁中／簡中／英文；確認 `releases/latest` 與下載連結可用（App 靠它偵測更新）。
-6. 回報 APP建制主管；通知推文子代理「僅供知悉，不要對外發文」。
+6. **保留上限（最多 5 版）**：本機建置輸出目錄的 APK 與 GitHub Releases 最多只保留最新 5 版（舊本機 APK 移至 Windows 資源回收桶，超出 5 版的舊 Release 一併清理）。
+7. 回報 APP建制主管；通知推文子代理「僅供知悉，不要對外發文」。
 
 **參考資料**：`D:\PCAssistantData\tmp\race\`（公開協定文件）、`D:\PCAssistantData\tmp\racetest\eq\`（EQ 離線驗證程式 `T2.java`），只在 5080，屬暫存。
 
