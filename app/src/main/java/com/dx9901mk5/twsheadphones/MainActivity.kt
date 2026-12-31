@@ -402,12 +402,30 @@ private fun CodecCard(hp: HeadphoneState) {
     val associateFailFmt = stringResource(R.string.codec_associate_failed)
     val switchOkFmt = stringResource(R.string.codec_switch_ok)
     val switchFailFmt = stringResource(R.string.codec_switch_failed)
+    val autoRestoredFmt = stringResource(R.string.codec_auto_restored)
+    var autoRestoredAddr by remember { mutableStateOf<String?>(null) }
 
-    fun refreshCodec(delayMs: Long = 0L) {
+    fun refreshCodec(delayMs: Long = 0L, tryAutoRestore: Boolean = false) {
         scope.launch {
             busy = true
             if (delayMs > 0L) delay(delayMs)
-            snapshot = CodecController.readSnapshot(context, targetAddress) { HeadphoneManager.note(it) }
+            var current = CodecController.readSnapshot(context, targetAddress) { HeadphoneManager.note(it) }
+            if (tryAutoRestore && current.isA2dpConnected && current.deviceAddress.isNotBlank() &&
+                autoRestoredAddr != current.deviceAddress
+            ) {
+                autoRestoredAddr = current.deviceAddress
+                val restored = CodecController.autoRestoreIfNeeded(context, current.deviceAddress) {
+                    HeadphoneManager.note(it)
+                }
+                if (restored != null) {
+                    feedback = String.format(autoRestoredFmt, restored)
+                    delay(600L)
+                    current = CodecController.readSnapshot(context, current.deviceAddress) {
+                        HeadphoneManager.note(it)
+                    }
+                }
+            }
+            snapshot = current
             busy = false
         }
     }
@@ -418,14 +436,14 @@ private fun CodecCard(hp: HeadphoneState) {
         if (res.resultCode == Activity.RESULT_OK) {
             feedback = associateOkText
             HeadphoneManager.note("cdm: association approved")
-            refreshCodec(delayMs = 500L)
+            refreshCodec(delayMs = 500L, tryAutoRestore = true)
         } else {
             HeadphoneManager.note("cdm: association cancelled (${res.resultCode})")
         }
     }
 
     LaunchedEffect(hp.link, hp.deviceAddress) {
-        refreshCodec()
+        refreshCodec(delayMs = if (hp.link == LinkState.CONNECTED) 900L else 0L, tryAutoRestore = true)
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -497,13 +515,26 @@ private fun CodecCard(hp: HeadphoneState) {
                         val onClick: () -> Unit = {
                             scope.launch {
                                 busy = true
+                                val targetQ = if (choice.isLdac) snapshot.ldacQuality ?: LdacQuality.AUTO_ABR else null
+                                val targetBits = if (choice.isLdac) snapshot.currentBitsMask else BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
                                 val res = CodecController.applyCodec(
                                     context = context,
                                     targetAddress = snapshot.deviceAddress,
                                     choice = choice,
-                                    ldacQuality = if (choice.isLdac) snapshot.ldacQuality ?: LdacQuality.AUTO_ABR else null,
+                                    ldacQuality = targetQ,
+                                    bitsPerSample = targetBits,
                                     onLog = { HeadphoneManager.note(it) }
                                 )
+                                if (res.isSuccess) {
+                                    CodecController.savePreference(
+                                        context = context,
+                                        address = snapshot.deviceAddress,
+                                        codecType = choice.typeId,
+                                        codecName = choice.name,
+                                        bitsPerSample = targetBits,
+                                        ldacSpecific1 = targetQ?.specific1 ?: 0L,
+                                    )
+                                }
                                 feedback = res.fold(
                                     onSuccess = { String.format(switchOkFmt, choice.name) },
                                     onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
@@ -554,6 +585,16 @@ private fun CodecCard(hp: HeadphoneState) {
                                     bitsPerSample = snapshot.currentBitsMask,
                                     onLog = { HeadphoneManager.note(it) }
                                 )
+                                if (res.isSuccess) {
+                                    CodecController.savePreference(
+                                        context = context,
+                                        address = snapshot.deviceAddress,
+                                        codecType = ldacChoice.typeId,
+                                        codecName = ldacChoice.name,
+                                        bitsPerSample = snapshot.currentBitsMask,
+                                        ldacSpecific1 = q.specific1,
+                                    )
+                                }
                                 feedback = res.fold(
                                     onSuccess = { String.format(switchOkFmt, "LDAC $label") },
                                     onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
@@ -590,14 +631,25 @@ private fun CodecCard(hp: HeadphoneState) {
                         val onClick: () -> Unit = {
                             scope.launch {
                                 busy = true
+                                val targetQ = snapshot.ldacQuality ?: LdacQuality.AUTO_ABR
                                 val res = CodecController.applyCodec(
                                     context = context,
                                     targetAddress = snapshot.deviceAddress,
                                     choice = ldacChoice,
-                                    ldacQuality = snapshot.ldacQuality ?: LdacQuality.AUTO_ABR,
+                                    ldacQuality = targetQ,
                                     bitsPerSample = mask,
                                     onLog = { HeadphoneManager.note(it) }
                                 )
+                                if (res.isSuccess) {
+                                    CodecController.savePreference(
+                                        context = context,
+                                        address = snapshot.deviceAddress,
+                                        codecType = ldacChoice.typeId,
+                                        codecName = ldacChoice.name,
+                                        bitsPerSample = mask,
+                                        ldacSpecific1 = targetQ.specific1,
+                                    )
+                                }
                                 feedback = res.fold(
                                     onSuccess = { String.format(switchOkFmt, "LDAC $label") },
                                     onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
@@ -987,6 +1039,7 @@ private fun SettingsCard() {
     val prefs = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE) }
 
     var autoUpdate by remember { mutableStateOf(prefs.getBoolean("auto_update", true)) }
+    var autoRestore by remember { mutableStateOf(prefs.getBoolean("auto_restore", true)) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -1069,6 +1122,16 @@ private fun SettingsCard() {
                     imageVector = Icons.Outlined.ArrowDropDown,
                     contentDescription = null
                 )
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+
+            SwitchRow(
+                title = stringResource(R.string.auto_restore_title),
+                desc = stringResource(R.string.auto_restore_desc),
+                checked = autoRestore,
+            ) {
+                autoRestore = it
+                prefs.edit().putBoolean("auto_restore", it).apply()
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
 

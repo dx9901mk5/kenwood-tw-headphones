@@ -16,7 +16,7 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.3.3（versionCode 17）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.3.4（versionCode 18）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
@@ -263,3 +263,12 @@
   - 解析耳機主動推送的 `0x00FF` 類型 `0x11`（每筆 39 bytes：`status:1B` + `name:32B UTF-8` + `mac:6B`），於連線後的控制分頁新增「耳機內曾配對裝置（唯讀）」卡片，區分「目前連線中」與「曾配對」。
   - 嚴守隱私與安全紅線：該清單僅存於記憶體並顯示於本機畫面，絕不寫入診斷紀錄或 Gmail 回報信；移除單一裝置指令未知，不盲猜寫入。
 - versionCode 17，`:app:assembleRelease`（`--no-daemon`）通過（76 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**
+
+## 2026-12-31 1.3.4：記憶上次編碼／位元深度／LDAC 碼率與降噪／通透模式，連上自動切換
+- **編碼記憶與自動恢復**（`codec/CodecController.kt`、`MainActivity.kt`）：
+  - 依耳機 MAC 記憶最後一次成功切換的藍牙編碼、位元深度（32/24/16 bit）與 LDAC 碼率模式（990/660/330/ABR）。
+  - 連上耳機（或開啟 App 偵測到已連線 A2DP 耳機）時自動呼叫 `autoRestoreIfNeeded()` 切回上次記憶設定。
+- **噪音模式記憶與自動恢復**（`rcsp/HeadphoneManager.kt`）：
+  - 依耳機 MAC 記憶最後一次選擇的降噪／通透／關閉模式，連線初始化後若與耳機現況不同則自動切回。
+- **設定頁開關**：新增「連上自動恢復上次設定」（預設開啟），可隨時開關。
+- versionCode 18，`:app:assembleRelease`（`--no-daemon`）通過（49 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。GitHub Releases 依規則刪除 `v1.2.2` 維持最新 5 版（`v1.3.4`～`v1.3.0`）。**尚未實機驗證。**

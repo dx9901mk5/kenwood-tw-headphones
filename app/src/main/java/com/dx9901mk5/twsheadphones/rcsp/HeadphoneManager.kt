@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import com.dx9901mk5.twsheadphones.codec.CodecController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -118,6 +119,7 @@ object HeadphoneManager {
     private const val MODULE_ANC = 5
     private const val PREF = "noise_filters"
     private const val TYPE_SUFFIX = "#type"
+    private const val MODE_SUFFIX = "#last_mode"
 
     /** GLASS Core Pro 原廠的降噪為代碼 1、類型 5（全自適應）；其他類型會降低效果，只在被拒絕時備用。 */
     private const val ANC_FILTER = 1
@@ -243,6 +245,8 @@ object HeadphoneManager {
                 readAll(s)
                 loadTuning(s)
                 restoreCustomEq(s)
+                restoreNoiseMode(s)
+                restoreCodec(s)
                 // 使用者在耳機上觸控切換時，部分機型不會主動通知，所以定時讀取模式
                 while (isActive && session === s) {
                     // 等待使用者用觸控切到通透時讀快一點，才不會漏掉
@@ -361,7 +365,31 @@ object HeadphoneManager {
                 setFilter(s, f, if (learned >= 0) listOf(learned) else listOf(0x04, 0x00, 0x01))
             }
         }
+        prefs()?.edit()?.putString(s.target.address + MODE_SUFFIX, mode.name)?.apply()
         return true
+    }
+
+    /** 連上耳機後自動恢復上次記憶的噪音控制模式（降噪／通透／關閉）。 */
+    private suspend fun restoreNoiseMode(s: Session) {
+        val context = appContext ?: return
+        if (!CodecController.isAutoRestoreEnabled(context)) return
+        val savedName = prefs()?.getString(s.target.address + MODE_SUFFIX, null) ?: return
+        val targetMode = runCatching { NoiseMode.valueOf(savedName) }.getOrNull() ?: return
+        if (session !== s || _state.value.mode == targetMode) return
+        delay(250)
+        if (session !== s || _state.value.mode == targetMode) return
+        if (setMode(targetMode)) {
+            log("auto-restore noise mode: $targetMode")
+        }
+    }
+
+    /** 連上耳機後自動恢復上次記憶的藍牙編碼、位元深度與 LDAC 碼率模式。 */
+    private suspend fun restoreCodec(s: Session) {
+        val context = appContext ?: return
+        if (!CodecController.isAutoRestoreEnabled(context)) return
+        delay(500)
+        if (session !== s) return
+        CodecController.autoRestoreIfNeeded(context, s.target.address) { log(it) }
     }
 
     private fun setFilter(s: Session, filter: Int, types: List<Int>) {

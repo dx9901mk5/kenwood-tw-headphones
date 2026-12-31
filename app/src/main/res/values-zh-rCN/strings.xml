@@ -139,4 +139,7 @@
     <string name="paired_host_connected">当前连接中</string>
     <string name="paired_host_saved">曾配对</string>
     <string name="paired_hosts_readonly_note">仅在本机画面显示，不会写入诊断记录。因移除单一设备的指令格式未知，如需清除请使用耳机实体按键重置。</string>
+    <string name="codec_auto_restored">已自动恢复上次编码：%1$s</string>
+    <string name="auto_restore_title">连接后自动恢复上次设置</string>
+    <string name="auto_restore_desc">连接后自动切回上次记忆的降噪／通透模式、蓝牙编码、位深与 LDAC 码率</string>
 </resources>

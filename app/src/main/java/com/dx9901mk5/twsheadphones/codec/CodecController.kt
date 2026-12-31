@@ -37,6 +37,14 @@ enum class LdacQuality(val specific1: Long) {
     }
 }
 
+/** 使用者為特定耳機記憶的編碼、位元深度與 LDAC 碼率模式偏好。 */
+data class SavedCodecPref(
+    val codecType: Int,
+    val codecName: String,
+    val bitsPerSample: Int,
+    val ldacSpecific1: Long,
+)
+
 /** 藍牙 A2DP 編碼目前狀態快照。 */
 data class CodecSnapshot(
     val deviceName: String = "",
@@ -73,9 +81,87 @@ object CodecController {
     const val TYPE_OPUS = 6
 
     private const val CODEC_PRIORITY_HIGHEST = 1_000_000
+    private const val PREF_CODEC = "codec_prefs"
 
     @Volatile
     private var cachedA2dp: BluetoothA2dp? = null
+
+    fun isAutoRestoreEnabled(context: Context): Boolean =
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("auto_restore", true)
+
+    fun savePreference(
+        context: Context,
+        address: String?,
+        codecType: Int,
+        codecName: String,
+        bitsPerSample: Int,
+        ldacSpecific1: Long,
+    ) {
+        if (address.isNullOrBlank()) return
+        val key = address.uppercase()
+        context.getSharedPreferences(PREF_CODEC, Context.MODE_PRIVATE).edit()
+            .putInt("${key}#type", codecType)
+            .putString("${key}#name", codecName)
+            .putInt("${key}#bits", bitsPerSample)
+            .putLong("${key}#ldac_q", ldacSpecific1)
+            .apply()
+    }
+
+    fun loadPreference(context: Context, address: String?): SavedCodecPref? {
+        if (address.isNullOrBlank()) return null
+        val key = address.uppercase()
+        val p = context.getSharedPreferences(PREF_CODEC, Context.MODE_PRIVATE)
+        if (!p.contains("${key}#type")) return null
+        return SavedCodecPref(
+            codecType = p.getInt("${key}#type", -1),
+            codecName = p.getString("${key}#name", "").orEmpty(),
+            bitsPerSample = p.getInt("${key}#bits", BluetoothCodecConfig.BITS_PER_SAMPLE_NONE),
+            ldacSpecific1 = p.getLong("${key}#ldac_q", LdacQuality.AUTO_ABR.specific1),
+        )
+    }
+
+    /**
+     * 連上耳機後自動檢查並切換回上次記憶的編碼、位元深度與 LDAC 碼率模式。
+     * 回傳已自動切換的描述字串；不需切換或條件不足時回傳 null。
+     */
+    suspend fun autoRestoreIfNeeded(
+        context: Context,
+        targetAddress: String?,
+        onLog: (String) -> Unit = {},
+    ): String? {
+        if (!isAutoRestoreEnabled(context)) return null
+        val snap = readSnapshot(context, targetAddress, onLog)
+        if (!snap.isA2dpConnected || snap.deviceAddress.isBlank()) return null
+        val saved = loadPreference(context, snap.deviceAddress) ?: return null
+        val choice = snap.selectable.firstOrNull {
+            it.typeId == saved.codecType || it.name.equals(saved.codecName, ignoreCase = true)
+        } ?: return null
+
+        val desiredQ = if (choice.isLdac) LdacQuality.fromSpecific1(saved.ldacSpecific1) ?: LdacQuality.AUTO_ABR else null
+        val desiredBits = if (choice.isLdac) saved.bitsPerSample else BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
+
+        val codecSame = snap.currentCodecType == choice.typeId && snap.currentCodecName.equals(choice.name, ignoreCase = true)
+        val qSame = !choice.isLdac || snap.ldacQuality == desiredQ
+        val bitsSame = !choice.isLdac || desiredBits == BluetoothCodecConfig.BITS_PER_SAMPLE_NONE || (snap.currentBitsMask and desiredBits) != 0
+        if (codecSame && qSame && bitsSame) return null
+
+        val res = applyCodec(
+            context = context,
+            targetAddress = snap.deviceAddress,
+            choice = choice,
+            ldacQuality = desiredQ,
+            bitsPerSample = desiredBits,
+            onLog = onLog,
+        )
+        return if (res.isSuccess) {
+            val bitsLabel = formatBits(desiredBits)
+            val desc = listOf(choice.name, bitsLabel).filter { it.isNotBlank() }.joinToString(" ")
+            onLog("codec auto-restore: $desc -> OK")
+            desc
+        } else {
+            null
+        }
+    }
 
     private fun getA2dpProxy(context: Context): BluetoothA2dp? {
         cachedA2dp?.let { return it }

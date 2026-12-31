@@ -139,4 +139,7 @@
     <string name="paired_host_connected">Connected</string>
     <string name="paired_host_saved">Paired</string>
     <string name="paired_hosts_readonly_note">Shown locally only and never written to diagnostic logs. Single-device removal is not supported yet; reset via the headset buttons to clear.</string>
+    <string name="codec_auto_restored">Auto-restored codec: %1$s</string>
+    <string name="auto_restore_title">Auto-restore last settings on connect</string>
+    <string name="auto_restore_desc">Automatically restore your last noise mode (ANC/Transparency/Off), Bluetooth codec, bit depth, and LDAC quality on connect</string>
 </resources>
