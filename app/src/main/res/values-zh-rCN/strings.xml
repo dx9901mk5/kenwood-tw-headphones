@@ -87,6 +87,7 @@
     <string name="codec_switch_ok">已请求切换至 %1$s</string>
     <string name="codec_switch_failed">切换失败（部分系统可能限制非系统 App 切换编码）：%1$s</string>
     <string name="codec_ldac_quality">LDAC 音质模式</string>
+    <string name="codec_ldac_bits">LDAC 位深</string>
     <string name="ldac_990">音质优先 990</string>
     <string name="ldac_660">平衡 660</string>
     <string name="ldac_330">连接优先 330</string>
@@ -132,4 +133,10 @@
     <string name="tuning_pick_slot">选择要存入的自定义位置</string>
     <string name="tuning_default_hearing_name">个人听感</string>
     <string name="tuning_default_ab_name">盲测专属</string>
+
+    <string name="paired_hosts_title">耳机内曾配对设备（只读）</string>
+    <string name="paired_hosts_waiting">等待耳机推送曾配对列表（连接后通常数秒内自动出现）…</string>
+    <string name="paired_host_connected">当前连接中</string>
+    <string name="paired_host_saved">曾配对</string>
+    <string name="paired_hosts_readonly_note">仅在本机画面显示，不会写入诊断记录。因移除单一设备的指令格式未知，如需清除请使用耳机实体按键重置。</string>
 </resources>

@@ -16,7 +16,7 @@
 
 ## ▶ 下次從這裡接續（2026-12-24 由 DX檔案管理器 對話交接，之後由新專案對話負責）
 
-**現況**：最新正式版 **1.3.1（versionCode 15）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
+**現況**：最新正式版 **1.3.3（versionCode 17）**，https://github.com/dx9901mk5/kenwood-tw-headphones/releases/latest 。目標耳機 KENWOOD GLASS Core Pro（達發 `AB1585_Earbuds`，RACE 協定），耳機在測試者手上，使用者本人沒有。下方早期段落寫的「杰理」已更正，以達發為準。
 
 | 功能 | 狀態 |
 | :--- | :--- |
@@ -254,3 +254,11 @@
 - versionCode 16，`:app:assembleRelease` 通過（80 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。
 - 正式簽章版在 4090 模擬器（Android 17）安裝、開啟、繁中／英／德／阿拉伯文、App 內切換並重開保留語言，皆通過，無閃退。
 - 未驗證：實機、藍牙連線與 EQ 寫入、Android 12 以下切換語言、翻譯母語校對。
+
+## 2026-12-31 1.3.3：LDAC 32/24/16 bit 位元深度切換 ＋ 唯讀顯示耳機內曾配對裝置清單
+- **LDAC 位元深度切換**（`codec/CodecController.kt`、`MainActivity.kt`）：
+  - 在 LDAC 啟用時新增 `32-bit` / `24-bit` / `16-bit` 切換按鈕；切換位元深度會保留目前 LDAC 音質模式（990 / 660 / 330 / ABR），切換音質時也會保留目前位元深度。
+- **唯讀顯示耳機內曾配對裝置清單**（`rcsp/HeadphoneManager.kt`、`MainActivity.kt`）：
+  - 解析耳機主動推送的 `0x00FF` 類型 `0x11`（每筆 39 bytes：`status:1B` + `name:32B UTF-8` + `mac:6B`），於連線後的控制分頁新增「耳機內曾配對裝置（唯讀）」卡片，區分「目前連線中」與「曾配對」。
+  - 嚴守隱私與安全紅線：該清單僅存於記憶體並顯示於本機畫面，絕不寫入診斷紀錄或 Gmail 回報信；移除單一裝置指令未知，不盲猜寫入。
+- versionCode 17，`:app:assembleRelease`（`--no-daemon`）通過（76 秒，Sdk1），固定簽章 SHA-256 `f877ca62…0590` 相符。**尚未實機驗證。**

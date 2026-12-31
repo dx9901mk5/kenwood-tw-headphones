@@ -2,6 +2,7 @@ package com.dx9901mk5.twsheadphones
 
 import android.Manifest
 import android.app.Activity
+import android.bluetooth.BluetoothCodecConfig
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -218,6 +219,8 @@ private fun ControlTab(hp: HeadphoneState, granted: Boolean, requestPermission: 
         SoundModeCard(hp)
         Spacer(Modifier.height(16.dp))
         CustomEqCard(hp)
+        Spacer(Modifier.height(16.dp))
+        PairedHostsCard(hp)
     }
 }
 
@@ -521,7 +524,7 @@ private fun CodecCard(hp: HeadphoneState) {
                 }
             }
 
-            // LDAC 啟用時提供 4 檔音質切換（990 / 660 / 330 / ABR）
+            // LDAC 啟用時提供 4 檔音質切換（990 / 660 / 330 / ABR）與位元深度切換（32 / 24 / 16 bit）
             val ldacChoice = snapshot.selectable.firstOrNull { it.isLdac }
             if (snapshot.isLdacActive && ldacChoice != null) {
                 Spacer(Modifier.height(10.dp))
@@ -548,6 +551,51 @@ private fun CodecCard(hp: HeadphoneState) {
                                     targetAddress = snapshot.deviceAddress,
                                     choice = ldacChoice,
                                     ldacQuality = q,
+                                    bitsPerSample = snapshot.currentBitsMask,
+                                    onLog = { HeadphoneManager.note(it) }
+                                )
+                                feedback = res.fold(
+                                    onSuccess = { String.format(switchOkFmt, "LDAC $label") },
+                                    onFailure = { String.format(switchFailFmt, it.message ?: it.javaClass.simpleName) }
+                                )
+                                delay(600L)
+                                snapshot = CodecController.readSnapshot(context, snapshot.deviceAddress) {
+                                    HeadphoneManager.note(it)
+                                }
+                                busy = false
+                            }
+                        }
+                        if (selected) {
+                            Button(onClick = onClick, enabled = !busy) { Text(label) }
+                        } else {
+                            OutlinedButton(onClick = onClick, enabled = !busy) { Text(label) }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.codec_ldac_bits), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                val bitItems = listOf(
+                    BluetoothCodecConfig.BITS_PER_SAMPLE_32 to "32-bit",
+                    BluetoothCodecConfig.BITS_PER_SAMPLE_24 to "24-bit",
+                    BluetoothCodecConfig.BITS_PER_SAMPLE_16 to "16-bit",
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    bitItems.forEach { (mask, label) ->
+                        val selected = (snapshot.currentBitsMask and mask) != 0
+                        val onClick: () -> Unit = {
+                            scope.launch {
+                                busy = true
+                                val res = CodecController.applyCodec(
+                                    context = context,
+                                    targetAddress = snapshot.deviceAddress,
+                                    choice = ldacChoice,
+                                    ldacQuality = snapshot.ldacQuality ?: LdacQuality.AUTO_ABR,
+                                    bitsPerSample = mask,
                                     onLog = { HeadphoneManager.note(it) }
                                 )
                                 feedback = res.fold(
@@ -854,6 +902,36 @@ private fun EqEditor(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.eq_save))
+        }
+    }
+}
+
+@Composable
+private fun PairedHostsCard(hp: HeadphoneState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.paired_hosts_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            if (hp.pairedHosts.isEmpty()) {
+                Text(stringResource(R.string.paired_hosts_waiting), style = MaterialTheme.typography.bodySmall)
+            } else {
+                hp.pairedHosts.forEachIndexed { idx, host ->
+                    if (idx > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(host.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(host.address, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            stringResource(if (host.connected) R.string.paired_host_connected else R.string.paired_host_saved),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (host.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.paired_hosts_readonly_note), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

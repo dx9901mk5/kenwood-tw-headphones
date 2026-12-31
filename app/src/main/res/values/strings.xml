@@ -87,6 +87,7 @@
     <string name="codec_switch_ok">Requested switch to %1$s</string>
     <string name="codec_switch_failed">Switch failed (this ROM may restrict codec changes): %1$s</string>
     <string name="codec_ldac_quality">LDAC quality mode</string>
+    <string name="codec_ldac_bits">LDAC bit depth</string>
     <string name="ldac_990">Quality 990</string>
     <string name="ldac_660">Balanced 660</string>
     <string name="ldac_330">Connection 330</string>
@@ -132,4 +133,10 @@
     <string name="tuning_pick_slot">Save to custom slot</string>
     <string name="tuning_default_hearing_name">My Hearing</string>
     <string name="tuning_default_ab_name">My Sound</string>
+
+    <string name="paired_hosts_title">Headset paired devices (read-only)</string>
+    <string name="paired_hosts_waiting">Waiting for the headset to push its paired device list…</string>
+    <string name="paired_host_connected">Connected</string>
+    <string name="paired_host_saved">Paired</string>
+    <string name="paired_hosts_readonly_note">Shown locally only and never written to diagnostic logs. Single-device removal is not supported yet; reset via the headset buttons to clear.</string>
 </resources>

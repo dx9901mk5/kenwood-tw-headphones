@@ -48,6 +48,7 @@ data class CodecSnapshot(
     val currentCodecName: String = "",
     val sampleRateLabel: String = "",
     val bitsLabel: String = "",
+    val currentBitsMask: Int = BluetoothCodecConfig.BITS_PER_SAMPLE_NONE,
     val ldacQuality: LdacQuality? = null,
     val selectable: List<CodecChoice> = emptyList(),
     val statusNote: String? = null,
@@ -172,6 +173,7 @@ object CodecController {
         val currentType = current?.codecType ?: -1
         val currentName = current?.let { formatCodecName(it) }.orEmpty()
         val sampleRate = current?.let { formatSampleRate(it.sampleRate) }.orEmpty()
+        val currentBits = current?.bitsPerSample ?: BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
         val bits = current?.let { formatBits(it.bitsPerSample) }.orEmpty()
         val ldacQ = if (current != null && (currentType == TYPE_LDAC || currentName.equals("LDAC", true))) {
             LdacQuality.fromSpecific1(current.codecSpecific1)
@@ -203,6 +205,7 @@ object CodecController {
             currentCodecName = currentName,
             sampleRateLabel = sampleRate,
             bitsLabel = bits,
+            currentBitsMask = currentBits,
             ldacQuality = ldacQ,
             selectable = selectable,
         )
@@ -213,6 +216,7 @@ object CodecController {
         targetAddress: String?,
         choice: CodecChoice,
         ldacQuality: LdacQuality? = null,
+        bitsPerSample: Int = BluetoothCodecConfig.BITS_PER_SAMPLE_NONE,
         onLog: (String) -> Unit = {},
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val a2dp = getA2dpProxy(context)
@@ -221,18 +225,20 @@ object CodecController {
             ?: return@withContext Result.failure(IllegalStateException("No connected A2DP device"))
 
         val specific1 = if (choice.isLdac) (ldacQuality ?: LdacQuality.AUTO_ABR).specific1 else 0L
+        val bitsMask = if (choice.isLdac) bitsPerSample else BluetoothCodecConfig.BITS_PER_SAMPLE_NONE
         val config = buildCodecConfig(
             codecType = choice.typeId,
             extendedType = choice.extendedType,
+            bitsPerSample = bitsMask,
             codecSpecific1 = specific1,
         ) ?: return@withContext Result.failure(IllegalStateException("Cannot build BluetoothCodecConfig"))
 
         val res = setCodecConfigDirect(a2dp, device, config)
         if (res.isSuccess) {
-            onLog("codec set: ${choice.name} (q=$specific1) -> OK")
+            onLog("codec set: ${choice.name} (q=$specific1, bits=$bitsMask) -> OK")
         } else {
             val e = res.exceptionOrNull()
-            onLog("codec set: ${choice.name} -> FAILED (${e?.javaClass?.simpleName}: ${e?.message})")
+            onLog("codec set: ${choice.name} (q=$specific1, bits=$bitsMask) -> FAILED (${e?.javaClass?.simpleName}: ${e?.message})")
         }
         res
     }
@@ -265,6 +271,7 @@ object CodecController {
     private fun buildCodecConfig(
         codecType: Int,
         extendedType: Any?,
+        bitsPerSample: Int,
         codecSpecific1: Long,
     ): BluetoothCodecConfig? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -286,7 +293,7 @@ object CodecController {
                 return builder
                     .setCodecPriority(CODEC_PRIORITY_HIGHEST)
                     .setSampleRate(BluetoothCodecConfig.SAMPLE_RATE_NONE)
-                    .setBitsPerSample(BluetoothCodecConfig.BITS_PER_SAMPLE_NONE)
+                    .setBitsPerSample(bitsPerSample)
                     .setChannelMode(BluetoothCodecConfig.CHANNEL_MODE_NONE)
                     .setCodecSpecific1(codecSpecific1)
                     .build()
@@ -309,7 +316,7 @@ object CodecController {
                 codecType,
                 CODEC_PRIORITY_HIGHEST,
                 0,
-                0,
+                bitsPerSample,
                 0,
                 codecSpecific1,
                 0L,

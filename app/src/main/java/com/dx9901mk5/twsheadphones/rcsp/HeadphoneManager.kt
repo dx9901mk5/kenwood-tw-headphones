@@ -30,6 +30,11 @@ import java.util.UUID
 /** 已配對清單中的一台裝置。 */
 data class FoundDevice(val name: String, val address: String, val audio: Boolean)
 
+/** 耳機回報的曾配對裝置（唯讀，來自 0x00FF 類型 0x11；絕不寫入診斷紀錄或回報信）。 */
+data class PairedHost(val name: String, val address: String, val status: Int) {
+    val connected: Boolean get() = status == 2
+}
+
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, FAILED }
 
 enum class NoiseMode { OFF, ANC, TRANSPARENT }
@@ -62,6 +67,8 @@ data class HeadphoneState(
     val customEq: Int? = null,
     /** 是否讀到原廠調音；false 時自訂 EQ 無法保留原廠音色。 */
     val hasTuning: Boolean = false,
+    /** 耳機回報的曾配對裝置清單（唯讀，不寫入 log）。 */
+    val pairedHosts: List<PairedHost> = emptyList(),
     val lastError: String? = null,
 ) {
     val mode: NoiseMode?
@@ -90,6 +97,8 @@ object HeadphoneManager {
     /** KENWOOD 自訂通知：<類型 功能編號 值…>；類型 03 為數值變更，類型 11 為曾配對裝置清單（含名稱與位址）。 */
     private const val ID_VENDOR = 0x00FF
     private const val VENDOR_VALUE = 0x03
+    private const val VENDOR_PAIRED_LIST = 0x11
+    private const val PAIRED_ENTRY_SIZE = 39
     private const val VENDOR_SOUND_MODE = 19
     private const val VENDOR_NOISE_MODE = 34
     private const val ID_CASE_BATTERY = 0x0040
@@ -587,13 +596,19 @@ object HeadphoneManager {
                 }
             }
 
-            // 在耳機上觸控切換時立刻讀回，不必等定時讀取
-            ID_VENDOR -> if (f.u8(0) == VENDOR_VALUE) when (f.u8(1)) {
-                VENDOR_SOUND_MODE -> {
-                    clearCustomEq(s)
-                    send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+            // 在耳機上觸控切換時立刻讀回，不必等定時讀取；類型 11 則為耳機內曾配對裝置清單（唯讀）
+            ID_VENDOR -> when (f.u8(0)) {
+                VENDOR_VALUE -> when (f.u8(1)) {
+                    VENDOR_SOUND_MODE -> {
+                        clearCustomEq(s)
+                        send(s, RaceFrame.command(ID_STATUS, MODULE_EQ, 0))
+                    }
+                    VENDOR_NOISE_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0))
                 }
-                VENDOR_NOISE_MODE -> send(s, RaceFrame.command(ID_STATUS, MODULE_ANC, 0))
+                VENDOR_PAIRED_LIST -> {
+                    val hosts = parsePairedHosts(f.payload)
+                    _state.update { it.copy(pairedHosts = hosts) }
+                }
             }
 
             ID_NV_READ -> if (f.type == RaceFrame.RSP) s.nvReply?.complete(f)
@@ -660,6 +675,33 @@ object HeadphoneManager {
                 it.copy(filter = filter, noiseType = type)
             }
         }
+    }
+
+    /**
+     * 解析 0x00FF 類型 0x11 的耳機曾配對裝置清單：
+     * Byte 0 = 0x11；之後每 39 bytes 一筆：[status:1B][name:32B UTF-8 NUL-padded][mac:6B]。
+     */
+    private fun parsePairedHosts(payload: ByteArray): List<PairedHost> {
+        if (payload.size < 1 + PAIRED_ENTRY_SIZE) return emptyList()
+        val out = ArrayList<PairedHost>()
+        var offset = 1
+        while (offset + PAIRED_ENTRY_SIZE <= payload.size) {
+            val status = payload[offset].toInt() and 0xFF
+            if (status != 0) {
+                var nameEnd = offset + 1
+                val nameLimit = offset + 33
+                while (nameEnd < nameLimit && payload[nameEnd] != 0.toByte()) nameEnd++
+                val name = String(payload, offset + 1, nameEnd - (offset + 1), Charsets.UTF_8).trim()
+                val mac = (0 until 6).joinToString(":") { k ->
+                    "%02X".format(payload[offset + 33 + k].toInt() and 0xFF)
+                }
+                if (name.isNotEmpty() || mac != "00:00:00:00:00:00") {
+                    out += PairedHost(name.ifEmpty { mac }, mac, status)
+                }
+            }
+            offset += PAIRED_ENTRY_SIZE
+        }
+        return out
     }
 
     private fun loadPref(key: String, min: Int): Int? =

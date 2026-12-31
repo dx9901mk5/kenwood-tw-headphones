@@ -87,6 +87,7 @@
     <string name="codec_switch_ok">已請求切換至 %1$s</string>
     <string name="codec_switch_failed">切換失敗（部分系統可能限制非系統 App 切換編碼）：%1$s</string>
     <string name="codec_ldac_quality">LDAC 音質模式</string>
+    <string name="codec_ldac_bits">LDAC 位元深度</string>
     <string name="ldac_990">音質優先 990</string>
     <string name="ldac_660">平衡 660</string>
     <string name="ldac_330">連線優先 330</string>
@@ -132,4 +133,10 @@
     <string name="tuning_pick_slot">選擇要存入的自訂位置</string>
     <string name="tuning_default_hearing_name">個人聽感</string>
     <string name="tuning_default_ab_name">盲測專屬</string>
+
+    <string name="paired_hosts_title">耳機內曾配對裝置（唯讀）</string>
+    <string name="paired_hosts_waiting">等待耳機推送曾配對清單（連線後通常數秒內自動出現）…</string>
+    <string name="paired_host_connected">目前連線中</string>
+    <string name="paired_host_saved">曾配對</string>
+    <string name="paired_hosts_readonly_note">僅於本機畫面顯示，不會寫入診斷紀錄。因移除單一裝置的指令格式未知，如需清除請使用耳機實體按鍵重置。</string>
 </resources>
